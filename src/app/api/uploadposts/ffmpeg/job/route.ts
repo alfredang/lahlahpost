@@ -3,7 +3,7 @@ import { unlink } from "fs/promises";
 import path from "path";
 import { db } from "@/lib/db";
 import { authenticateApiKey } from "@/lib/apikey";
-import { getPlan } from "@/lib/plans";
+import { planFor } from "@/lib/plans";
 import { signMediaPath } from "@/lib/media-url";
 import {
   OPERATIONS,
@@ -48,7 +48,7 @@ export async function POST(req: NextRequest) {
   if (!account) {
     return NextResponse.json({ success: false, error: "Account not found" }, { status: 401 });
   }
-  const plan = getPlan(account.plan);
+  const plan = planFor(account);
   const monthStart = new Date();
   monthStart.setDate(1);
   monthStart.setHours(0, 0, 0, 0);

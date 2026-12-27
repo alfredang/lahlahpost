@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { LocalDate } from "@/components/LocalDate";
-import { PLANS, PLAN_PRICING, PlanId } from "@/lib/plans";
+import { CONNECTABLE_PLATFORM_SET } from "@/lib/platforms";
+import { FREE_YEAR_PLAN, getPlan, PLANS, PLAN_PRICING, PlanId } from "@/lib/plans";
 import { redirectToStripe } from "@/lib/stripe-redirect";
 
 type Subscription = {
@@ -17,6 +18,7 @@ type Usage = { uploadsUsed: number; uploadsQuota: number; ffmpegUsed: number; ff
 
 export function PricingClient({
   currentPlan,
+  freeUntil,
   currentInterval,
   checkoutResult,
   billingConfigured,
@@ -24,6 +26,8 @@ export function PricingClient({
   usage,
 }: {
   currentPlan: string;
+  /** End of the free Professional year, when this account has one. */
+  freeUntil: string | null;
   currentInterval: string;
   checkoutResult: string | null;
   billingConfigured: boolean;
@@ -105,7 +109,8 @@ export function PricingClient({
 
   const free = PLANS[0];
   const paid = PLANS.slice(1);
-  const currentPlanName = PLANS.find((p) => p.id === currentPlan)?.name ?? "Free";
+  const currentPlanName = freeUntil ? `${FREE_YEAR_PLAN.name}, free` : getPlan(currentPlan).name;
+  const networks = CONNECTABLE_PLATFORM_SET.size;
 
   return (
     <div>
@@ -113,7 +118,7 @@ export function PricingClient({
         <div>
           <h1 className="text-3xl font-extrabold text-slate-900 dark:text-white">Choose your plan</h1>
           <p className="mt-1 text-slate-600 dark:text-slate-400">
-            Every plan posts to all 22 networks. Stripe takes the payment, with a 15-day money-back guarantee.
+            Every plan posts to all {networks} networks. Stripe takes the payment, with a 15-day money-back guarantee.
           </p>
         </div>
         <div className="inline-flex rounded-lg border border-slate-300 bg-white p-1 dark:border-slate-700 dark:bg-slate-900">
@@ -132,6 +137,16 @@ export function PricingClient({
         </div>
       </div>
 
+      {freeUntil && (
+        <div className="mt-4 rounded-2xl bg-gradient-to-br from-brand-600 to-brand-800 p-5 text-white">
+          <h2 className="text-2xl font-bold">Your first year is free</h2>
+          <p className="mt-1 max-w-3xl">
+            You have the {FREE_YEAR_PLAN.name} plan free until <strong><LocalDate value={freeUntil} /></strong>:{" "}
+            {FREE_YEAR_PLAN.uploadsPerMonth} posts a month, {FREE_YEAR_PLAN.profiles} profiles and{" "}
+            {FREE_YEAR_PLAN.team} teammates. Then you move to the Free plan. You won&rsquo;t be charged unless you choose a paid plan.
+          </p>
+        </div>
+      )}
       {checkoutResult === "success" && (
         <div className="mt-6 rounded-xl border border-green-200 dark:border-green-800 bg-green-50 dark:bg-green-950 p-4 text-sm text-green-800 dark:text-green-300">
           Payment received — thank you. Your plan updates as soon as Stripe confirms the subscription, usually within
@@ -162,7 +177,7 @@ export function PricingClient({
           <div>
             <h2 className="text-sm font-bold text-slate-900 dark:text-white">
               Your usage this cycle
-              <span className="ml-2 text-xs font-bold capitalize text-brand-700 dark:text-brand-300">
+              <span className="ml-2 text-sm font-bold text-brand-700 dark:text-brand-300">
                 {currentPlanName}
               </span>
             </h2>
@@ -218,7 +233,7 @@ export function PricingClient({
                         <span className="text-xl font-extrabold text-slate-900 dark:text-white">Free</span>
           </span>
         </span>
-        {[["1", "profile"], [String(free.uploadsPerMonth), "uploads / month"], ["22", "platforms"]].map(([v, label]) => (
+        {[["1", "profile"], [String(free.uploadsPerMonth), "uploads / month"], [String(networks), "platforms"]].map(([v, label]) => (
           <span key={label} className="text-center">
             <span className="block text-2xl font-extrabold text-brand-600 dark:text-brand-400">{v}</span>
             <span className="text-xs text-slate-600 dark:text-slate-400">{label}</span>
@@ -229,7 +244,7 @@ export function PricingClient({
             {busy === "free" ? "Cancelling…" : subscription.status ? "Cancel subscription" : "Downgrade"}
           </button>
         ) : (
-          <span className="text-xs font-medium text-green-700 dark:text-green-400">Your plan</span>
+          <span className="text-sm font-semibold text-green-700 dark:text-green-400">{freeUntil ? "After your free year" : "Your plan"}</span>
         )}
       </div>
 
@@ -237,7 +252,8 @@ export function PricingClient({
         {paid.map((plan) => {
           const pricing = PLAN_PRICING[plan.id as PlanId];
           const monthly = interval === "yearly" ? Math.round(pricing.annualTotal / 12) : pricing.monthly;
-          const isCurrent = currentPlan === plan.id;
+          const included = Boolean(freeUntil) && plan.monthly <= FREE_YEAR_PLAN.monthly;
+          const isCurrent = freeUntil ? plan.id === FREE_YEAR_PLAN.id : currentPlan === plan.id;
           return (
             <div
               key={plan.id}
@@ -269,10 +285,12 @@ export function PricingClient({
               )}
               <button
                 onClick={() => subscribe(plan.id)}
-                disabled={isCurrent || busy !== null || !billingConfigured}
+                disabled={isCurrent || included || busy !== null || !billingConfigured}
                 className={`${plan.popular ? "btn-primary" : "btn-secondary"} mt-5 w-full py-2.5`}
               >
-                {isCurrent
+                {included
+                  ? isCurrent ? "Free for your first year" : "Covered by your free year"
+                  : isCurrent
                   ? "Current plan"
                   : busy === plan.id
                     ? "Opening checkout…"
@@ -285,7 +303,7 @@ export function PricingClient({
                 <li>{plan.uploadsPerMonth.toLocaleString()} uploads / month</li>
                 <li>{plan.ffmpegMinutes.toLocaleString()} FFmpeg minutes</li>
                 <li>{plan.team > 0 ? `${plan.team} team seats` : "No team seats"}</li>
-                <li>All 22 platforms</li>
+                <li>All {networks} platforms</li>
                 <li>Analytics, scheduling &amp; pipelines</li>
               </ul>
               <p className="mt-3 text-xs text-slate-600 dark:text-slate-400">Each profile links 1 account per platform</p>

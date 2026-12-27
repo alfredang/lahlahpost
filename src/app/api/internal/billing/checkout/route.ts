@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { requireSession } from "@/lib/internal-auth";
-import { getPlan, PlanId } from "@/lib/plans";
+import { FREE_YEAR_PLAN, freeYearEnds, getPlan, PlanId } from "@/lib/plans";
 import { appBaseUrl } from "@/lib/base-url";
 import { getStripe, isPaidPlan, lineItemFor, normalizeInterval } from "@/lib/billing";
 
@@ -25,6 +25,14 @@ export async function POST(req: NextRequest) {
 
   const account = await db.account.findUnique({ where: { id: auth } });
   if (!account) return NextResponse.json({ success: false, error: "Account not found" }, { status: 404 });
+
+  // Nobody pays for what they already have for free.
+  if (freeYearEnds(account) && plan.monthly <= FREE_YEAR_PLAN.monthly) {
+    return NextResponse.json(
+      { success: false, error: `You already have ${FREE_YEAR_PLAN.name} free, which covers everything in ${plan.name}.` },
+      { status: 409 }
+    );
+  }
 
   try {
     const stripe = getStripe();

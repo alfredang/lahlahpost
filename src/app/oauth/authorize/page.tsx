@@ -3,16 +3,16 @@ import { headers } from "next/headers";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Logo } from "@/components/Logo";
-import { appBaseUrl } from "@/lib/base-url";
+import { requestBase } from "@/lib/base-url";
 import { AUTHORIZE_PARAMS, checkAuthorizeRequest, describeRedirect, SCOPES } from "@/lib/oauth";
 import { getSessionAccount } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Connect an app", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
 
-async function requestOrigin() {
+async function base() {
   const h = await headers();
-  return `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host")}`;
+  return requestBase({ headers: h }, `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host")}`);
 }
 
 export default async function AuthorizePage({
@@ -26,7 +26,7 @@ export default async function AuthorizePage({
     const v = query[name];
     if (typeof v === "string") params[name] = v;
   }
-  const check = await checkAuthorizeRequest(appBaseUrl(await requestOrigin()), params);
+  const check = await checkAuthorizeRequest(await base(), params);
   if (!check.ok && "redirect" in check) redirect(check.redirect);
 
   if (!check.ok) {
@@ -97,8 +97,8 @@ export default async function AuthorizePage({
 
 function Shell({ children }: { children: React.ReactNode }) {
   return (
-    <main className="hero-sky flex flex-1 items-center justify-center px-4 py-8">
-      <div className="w-full max-w-lg rounded-2xl border border-brand-200 bg-white p-6 shadow-[0_24px_60px_-30px_rgba(20,50,120,0.5)] dark:border-white/10 dark:bg-slate-900 sm:p-8">
+    <main className="hero-paper flex flex-1 items-center justify-center px-4 py-8">
+      <div className="w-full max-w-lg rounded-2xl border border-brand-200 bg-white p-6 shadow-[0_24px_60px_-30px_rgba(92,38,17,0.5)] dark:border-white/10 dark:bg-slate-900 sm:p-8">
         <div className="mb-5"><Logo /></div>
         {children}
       </div>

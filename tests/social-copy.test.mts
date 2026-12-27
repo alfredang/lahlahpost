@@ -12,6 +12,8 @@ section("posts fit their network");
 check("LinkedIn is cut at 3,000 characters", () => assert.strictEqual(graphemeLength(fitSocial("linkedin", "a".repeat(4000)).caption), 3000));
 check("Facebook keeps a long post", () => assert.strictEqual(fitSocial("facebook", "a".repeat(4000)).caption.length, 4000));
 check("Instagram keeps five hashtags", () => assert.strictEqual(fitSocial("instagram", "Hi #a1 #b1 #c1 #d1 #e1 #f1 #g1").caption, "Hi #a1 #b1 #c1 #d1 #e1"));
+check("Bluesky is cut at 300 characters", () => assert.strictEqual(graphemeLength(fitSocial("bluesky", "a".repeat(900)).caption), 300));
+check("Telegram leaves room for a picture", () => assert.strictEqual(graphemeLength(fitSocial("telegram", "a".repeat(2000)).caption), 1024));
 check("an empty post is a problem", () => assert.strictEqual(checkSocial("facebook", " ")[0].level, "fix"));
 
 section("the plain draft uses only the person's words");

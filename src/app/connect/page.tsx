@@ -29,7 +29,7 @@ export default async function ConnectPage({
     profileRow?.socialAccounts.filter((a) => a.status === "connected").map((a) => a.platform) ?? [];
 
   return (
-    <div className="min-h-screen hero-sky flex flex-col items-center justify-center px-4 py-6">
+    <div className="min-h-screen hero-paper flex flex-col items-center justify-center px-4 py-6">
       <LogoMark size={48} />
       <div className="card mt-4 w-full max-w-md p-5 bg-white dark:bg-slate-900 text-center">
         {!payload ? (

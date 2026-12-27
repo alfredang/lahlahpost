@@ -1,18 +1,15 @@
 import Link from "next/link";
 
-// LahLah Post brand mark: paper-plane burst in a blue gradient tile.
+/** The app icon: an ember paper plane in a ring. Same drawing as app/icon.svg. */
 export function LogoMark({ size = 36 }: { size?: number }) {
   return (
-    <span
-      className="inline-flex items-center justify-center rounded-xl bg-gradient-to-br from-brand-500 via-brand-600 to-sky-400 shadow-sm"
-      style={{ width: size, height: size }}
-      aria-hidden
-    >
-      <svg width={size * 0.58} height={size * 0.58} viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <svg width={size} height={size} viewBox="100 100 824 824" className="shrink-0" aria-hidden>
+      <circle cx="512" cy="512" r="364" fill="#fff" stroke="#e8743b" strokeWidth="52" />
+      <g transform="translate(284 284) scale(19)" fill="none" stroke="#1c1b19" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M22 2 15 22l-4-9-9-4Z" fill="#e8743b" />
         <path d="M22 2 11 13" />
-        <path d="M22 2 15 22l-4-9-9-4Z" />
-      </svg>
-    </span>
+      </g>
+    </svg>
   );
 }
 

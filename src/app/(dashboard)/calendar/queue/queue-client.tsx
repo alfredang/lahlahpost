@@ -305,7 +305,7 @@ function Queue({
               Refresh
             </button>
           </div>
-          <p className="mt-3 rounded-lg border-l-4 border-sky-400 bg-sky-50 dark:bg-sky-950/50 px-3 py-2 text-xs text-sky-800 dark:text-sky-300">
+          <p className="mt-3 rounded-lg border-l-4 border-brand-400 bg-brand-50 dark:bg-brand-900/40 px-3 py-2 text-xs text-brand-800 dark:text-brand-200">
             Showing times in your local timezone (<strong>GMT{gmtOffset >= 0 ? "+" : ""}{gmtOffset}</strong>)
           </p>
           <ul className="mt-3 space-y-2">

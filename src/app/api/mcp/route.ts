@@ -1,6 +1,6 @@
 import { after, NextRequest, NextResponse } from "next/server";
 import { authenticateApiKey, logApiRequest } from "@/lib/apikey";
-import { appBaseUrl } from "@/lib/base-url";
+import { requestBase } from "@/lib/base-url";
 import { callTool, listTools, ToolContext } from "@/lib/mcp-tools";
 import { getPrompt, listPrompts } from "@/lib/mcp-prompts";
 import { ACCESS_PREFIX, ALL_SCOPES, CORS, preflight, resourceMetadataUrl, verifyAccessToken } from "@/lib/oauth";
@@ -18,11 +18,11 @@ const VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 
 const INSTRUCTIONS =
   // ChatGPT reads the first 512 characters most closely, so the posting rules come first.
-  "Posts videos, photos and text to the user's own YouTube, Instagram, TikTok and other accounts. " +
+  "Posts videos, photos and text to the user's own YouTube, Instagram, TikTok, Facebook, LinkedIn and other accounts. " +
   "Start with list_accounts. Local file: create_upload, PUT it with curl, then upload_video. " +
   "Posts are public by default: show the user the words and networks and get a yes first, or save a draft. " +
   "Publishing takes minutes; poll get_post_status and give the links. " +
-  "write_post_copy writes the title, captions, hashtags and emoji for each network. " +
+  "write_post_copy writes the words for a video. No video: write_social_post, then post_text, or make_image and post_photos. " +
   "youtube_search, youtube_popular, youtube_channel_videos and get_post_results show what is working. " +
   "With LahLah Video: export the project there as an MP4, then create_upload, PUT the exported file, write_post_copy, and upload_video. Use a 9:16 export for TikTok and Reels.";
 
@@ -47,7 +47,7 @@ async function handle(msg: Message, ctx: ToolContext) {
       return ok({
         protocolVersion: VERSIONS.includes(wanted) ? wanted : VERSIONS[0],
         capabilities: { tools: {}, prompts: {} },
-        serverInfo: { name: "lahlahpost", title: "LahLah Post", version: "1.1.0" },
+        serverInfo: { name: "lahlahpost", title: "LahLah Post", version: "1.2.0" },
         instructions: INSTRUCTIONS,
       });
     }
@@ -99,7 +99,7 @@ export async function POST(req: NextRequest) {
 }
 
 async function answer(req: NextRequest): Promise<NextResponse> {
-  const base = appBaseUrl(req.nextUrl.origin);
+  const base = requestBase(req, req.nextUrl.origin);
   const auth = await authenticate(req, base);
   if (auth instanceof NextResponse) return auth;
 

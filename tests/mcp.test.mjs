@@ -61,8 +61,23 @@ section("tools");
   const list = await rpc("tools/list");
   const names = list.data.result.tools.map((t) => t.name);
   check("lists the posting tools", () => {
-    for (const n of ["list_accounts", "create_upload", "upload_video", "get_post_status"]) assert.ok(names.includes(n), n);
+    for (const n of ["list_accounts", "create_upload", "upload_video", "get_post_status", "write_social_post", "make_image"]) assert.ok(names.includes(n), n);
   });
+  check("ChatGPT's attached files are declared the way it requires", () => {
+    const t = list.data.result.tools.find((x) => x.name === "upload_video");
+    assert.deepStrictEqual(t._meta, { "openai/fileParams": ["video"] });
+    assert.deepStrictEqual(Object.keys(t.inputSchema.properties.video.properties).sort(), ["download_url", "file_id", "file_name", "mime_type"]);
+    assert.deepStrictEqual(t.inputSchema.properties.video.required, ["download_url", "file_id"]);
+  });
+  const local = await tool("upload_video", { platforms: ["youtube"], title: "x", draft: true, video: { file_id: "f", download_url: "http://127.0.0.1/a.mp4" } });
+  check("an attached file can't point inside the server", () => assert.ok(local.error, local.text));
+  const social = await tool("write_social_post", { topic: "Pottery class starts 6 February", platforms: ["linkedin", "bluesky"] });
+  check("write_social_post writes for the networks asked for", () =>
+    assert.deepStrictEqual(Object.keys(social.json.post_with.platform_captions).sort(), ["bluesky", "linkedin"]));
+  const wrong = await tool("write_social_post", { topic: "x", platforms: ["youtube"] });
+  check("and refuses a video network", () => assert.match(wrong.text, /isn't one of/));
+  const picture = await tool("make_image", { description: " " });
+  check("make_image needs a description", () => assert.match(picture.text, /description/));
   const missing = await tool("no_such_tool");
   check("unknown tool -> protocol error", () => assert.strictEqual(missing.raw.error.code, -32602));
   const accounts = await tool("list_accounts");

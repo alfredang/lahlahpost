@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { LocalDate } from "@/components/LocalDate";
 import { Select } from "@/components/Select";
 import { redirectToStripe } from "@/lib/stripe-redirect";
 
@@ -21,6 +22,7 @@ const DANGER = "cursor-pointer rounded-lg border border-red-300 px-4 py-2 text-s
 export function ProfileClient({
   email,
   plan,
+  freeUntil,
   calendarWeekStart,
   webhookUrl,
   hasBillingAccount,
@@ -29,6 +31,7 @@ export function ProfileClient({
 }: {
   email: string;
   plan: { id: string; name: string };
+  freeUntil: string | null;
   calendarWeekStart: string;
   webhookUrl: string;
   hasBillingAccount: boolean;
@@ -107,6 +110,7 @@ export function ProfileClient({
           title={`${plan.name} plan`}
           desc={
             <>
+              {freeUntil && <>Free until <LocalDate value={freeUntil} />, then the Free plan. </>}
               Usage resets on the 1st of each month.
               {subscriptionStatus === "past_due" && <span className="ml-1 font-semibold text-red-700 dark:text-red-400">Payment past due.</span>}
             </>
@@ -132,7 +136,7 @@ export function ProfileClient({
             })}
           </div>
           <div className="mt-4 flex flex-wrap gap-2">
-            <Link href="/pricing" className="btn-primary">Change plan</Link>
+            <Link href="/pricing" className={freeUntil ? "btn-secondary" : "btn-primary"}>{freeUntil ? "See the plans" : "Change plan"}</Link>
             <Link href="/users" className="btn-secondary">Manage profiles</Link>
           </div>
         </Panel>

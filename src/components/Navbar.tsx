@@ -146,7 +146,7 @@ export function Navbar({ email, plan, isAdmin = false }: { email: string; plan: 
                 )}
                 {notifications.map((n) => (
                   <div key={n.id} className="flex gap-2.5 px-4 py-2.5 border-b border-slate-50 dark:border-white/5 last:border-0">
-                    <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${n.kind === "success" ? "bg-brand-500" : n.kind === "error" ? "bg-red-500" : "bg-cyan-500"}`} />
+                    <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${n.kind === "success" ? "bg-brand-500" : n.kind === "error" ? "bg-red-500" : "bg-slate-400"}`} />
                     <div>
                       <p className="text-sm text-slate-700 dark:text-slate-200">{n.message}</p>
                       <p className="text-xs text-slate-400 mt-0.5">{new Date(n.createdAt).toLocaleString()}</p>
@@ -166,7 +166,7 @@ export function Navbar({ email, plan, isAdmin = false }: { email: string; plan: 
           aria-label="Account menu"
           className="flex w-full items-center gap-2.5 rounded-xl px-2 py-2 hover:bg-slate-100 dark:hover:bg-white/10 transition-colors cursor-pointer"
         >
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-brand-400 to-cyan-500 text-sm font-bold text-slate-950">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-brand-400 to-brand-500 text-sm font-bold text-slate-950">
             {email.charAt(0).toUpperCase()}
           </span>
           <span className="min-w-0 flex-1 text-left">

@@ -89,19 +89,20 @@ function LoginForm() {
   }
 
   return (
-    <main className="hero-sky flex flex-1 items-center px-4 py-6">
-      <div className="mx-auto grid w-full max-w-5xl overflow-hidden rounded-2xl border border-brand-200 bg-white shadow-[0_24px_60px_-30px_rgba(20,50,120,0.5)] dark:border-white/10 dark:bg-slate-900 lg:grid-cols-2">
+    <main className="hero-paper flex flex-1 items-center px-4 py-6">
+      <div className="mx-auto grid w-full max-w-5xl overflow-hidden rounded-2xl border border-brand-200 bg-white shadow-[0_24px_60px_-30px_rgba(92,38,17,0.5)] dark:border-white/10 dark:bg-slate-900 lg:grid-cols-2">
         <div className="flex items-center gap-5 bg-brand-950 p-5 text-white sm:p-7 lg:flex-col lg:items-start lg:justify-between">
           <div>
             <h1 className="text-balance text-2xl font-bold tracking-tight sm:text-4xl">Your next post is a few clicks away</h1>
+            <p className="mt-2 text-brand-100 lg:hidden"><strong className="text-white">Free for one year.</strong> No card needed.</p>
             <ul className="mt-4 hidden space-y-2.5 text-brand-100 sm:block">
-              <li>Post one file to YouTube, Instagram and TikTok</li>
-              <li>Schedule it, or save a draft for later</li>
-              <li>Let Claude or Codex post for you</li>
+              <li>Post one video to YouTube, Instagram and TikTok</li>
+              <li>Let AI write posts for Facebook, LinkedIn and more</li>
+              <li>Post from Claude or ChatGPT</li>
             </ul>
           </div>
           <div className="posty shrink-0 lg:self-center"><Mascot className="h-24 w-auto lg:h-44" /></div>
-          <p className="hidden text-sm text-brand-100 lg:block">New here? Signing in creates your free account.</p>
+          <p className="hidden text-brand-100 lg:block"><strong className="text-white">Free for one year.</strong> New here? Signing in creates your account, with the Professional plan free for 12 months. No card needed.</p>
         </div>
 
         <div className="flex flex-col justify-center p-5 sm:p-7">

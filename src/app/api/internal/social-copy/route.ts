@@ -3,8 +3,8 @@ import { requireSession } from "@/lib/internal-auth";
 import { SOCIAL_NETWORKS } from "@/lib/social-copy";
 import { writeSocial } from "@/lib/social-writer";
 
-// POST { topic, networks? } — a post each for Facebook, LinkedIn and Instagram,
-// for the Social marketing page and the phone apps.
+// POST { topic, networks? } — a post for each network, for the Social marketing
+// page and the phone apps. Without networks: Facebook, LinkedIn and Instagram.
 export async function POST(req: NextRequest) {
   const auth = await requireSession();
   if (auth instanceof NextResponse) return auth;

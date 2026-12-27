@@ -89,10 +89,10 @@ export async function saveStream(
 }
 
 /** Downloads a caller-supplied URL into uploads/ behind the SSRF guard. */
-export async function importRemoteMedia(url: string): Promise<StoredFile> {
+export async function importRemoteMedia(url: string, filename?: string): Promise<StoredFile> {
   const res = await safeFetch(url);
   if (!res.ok) throw new MediaError("Could not download the media URL. Check it opens without signing in.");
   if (Number(res.headers.get("content-length")) > MAX_STREAM_BYTES) throw tooBig();
-  const name = path.posix.basename(new URL(url).pathname) || "video.mp4";
+  const name = filename || path.posix.basename(new URL(url).pathname) || "video.mp4";
   return saveStream(res.body, name);
 }

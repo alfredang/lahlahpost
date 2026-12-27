@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
+import { SITE_URL } from "@/lib/base-url";
 
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://lahlahpost.tertiaryinfotech.com";
 
 // Public, indexable pages only. Everything under (dashboard) is behind sign-in.
 export default function sitemap(): MetadataRoute.Sitemap {

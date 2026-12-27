@@ -19,6 +19,14 @@ export const PROMPTS: McpPrompt[] = [
       `Post ${v} to my YouTube, TikTok and Instagram. Ask me what it's about if you can't tell, write a title, captions and hashtags for each network, and show me everything before you post.`,
   },
   {
+    name: "write_social_post",
+    title: "Write a post with a picture",
+    description: "Write and post to Facebook, LinkedIn and Instagram without a video",
+    argument: { name: "topic", description: "What it's about, with the facts to include" },
+    text: (v) =>
+      `Write a post about ${v} for my Facebook, LinkedIn and Instagram, and make an image to go with it. Show me the words and the image, then post them once I say yes.`,
+  },
+  {
     name: "post_from_lahlah_video",
     title: "Export from LahLah Video and post",
     description: "Export the open LahLah Video project and post it",

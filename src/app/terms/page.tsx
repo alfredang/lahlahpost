@@ -93,6 +93,11 @@ export default function TermsPage() {
           page (profiles, API volume, features). Fees are non-refundable except where required by
           law. We may change pricing with notice effective from your next billing cycle.
         </p>
+        <p>
+          Accounts without a paid plan get the Professional plan free for 12 months from sign-up, or from
+          28 December 2026 if the account was opened earlier. No card is needed. When the 12 months end the
+          account moves to the Free plan and nothing is charged.
+        </p>
       </LegalSection>
 
       <LegalSection heading="8. Disclaimers and liability">

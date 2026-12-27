@@ -83,3 +83,25 @@ export const PLAN_PRICING: Record<PlanId, { monthly: number; annualTotal: number
 export function getPlan(id: string): Plan {
   return PLANS.find((p) => p.id === id) ?? PLANS[0];
 }
+
+// ── Free for one year ────────────────────────────────────────────────────────
+// Accounts that don't pay get the Professional plan for 12 months: from sign-up,
+// or from the day the offer began for accounts that were already here. Nothing
+// is stored and no card is involved, so afterwards they are simply on Free.
+// `account.plan` stays what Stripe says; ask planFor() what an account may do.
+export const FREE_YEAR_PLAN: Plan = getPlan("professional");
+const FREE_YEAR_BEGAN = new Date("2026-12-28T00:00:00+08:00");
+
+type PlanHolder = { plan: string; createdAt: Date };
+
+/** When the free year ends, or null when it doesn't apply or is over. */
+export function freeYearEnds(account: PlanHolder, now = new Date()): Date | null {
+  if (getPlan(account.plan).id !== "free") return null;
+  const ends = new Date(Math.max(account.createdAt.getTime(), FREE_YEAR_BEGAN.getTime()));
+  ends.setUTCFullYear(ends.getUTCFullYear() + 1);
+  return ends > now ? ends : null;
+}
+
+/** The plan whose limits apply to this account today. */
+export const planFor = (account: PlanHolder, now?: Date): Plan =>
+  freeYearEnds(account, now) ? FREE_YEAR_PLAN : getPlan(account.plan);

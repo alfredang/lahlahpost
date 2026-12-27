@@ -12,13 +12,16 @@ import { REAL_PUBLISHERS } from "./publishers";
 import { PLATFORM_MAP, PostType, CONNECTABLE_PLATFORM_SET } from "./platforms";
 import { importRemoteMedia, MediaError, storedFileFor } from "./media-stream";
 import { BlockedUrlError } from "./safe-fetch";
-import { createUploadTicket, keyFromUploadId } from "./upload-ticket";
+import { createUploadTicket, keyFromUploadId, uploadIdFor } from "./upload-ticket";
 import { sanitizeOptionsMap, TIKTOK_PRIVACY, YOUTUBE_PRIVACY } from "./publish-options";
 import { composeCopy, describePost } from "./video-post";
 import type { StoredFile } from "./upload";
 import { ToolError } from "./tool-error";
 import { checkCopy, COPY_NETWORKS, COPY_RULES, CopyNetwork } from "./copy-rules";
 import { writeCopy } from "./copywriter";
+import { ImageError, makeImage } from "./image-maker";
+import { SOCIAL_NETWORKS, SOCIAL_RULES, SocialNetwork } from "./social-copy";
+import { writeSocial } from "./social-writer";
 import { channelVideos, popularVideos, searchVideos, videosById, youtubeToken } from "./youtube-research";
 import type { Scope } from "./oauth";
 
@@ -39,6 +42,7 @@ interface Tool {
   description: string;
   inputSchema: object;
   annotations: { readOnlyHint: boolean; [hint: string]: boolean };
+  _meta?: Record<string, unknown>;
   run: (args: Args, ctx: ToolContext) => Promise<unknown>;
 }
 
@@ -86,14 +90,26 @@ function parseSchedule(raw: string): Date | null {
   return at;
 }
 
+/** Files the user attached in ChatGPT, which it passes as short-lived links. */
+function attached(args: Args, name: string): { url: string; name?: string }[] {
+  const v = args[name];
+  if (v === undefined || v === null) return [];
+  return (Array.isArray(v) ? v : [v]).map((f) => {
+    if (typeof f?.download_url !== "string") throw new ToolError(`"${name}" must be a file attached in the chat`);
+    return { url: f.download_url, ...(typeof f.file_name === "string" ? { name: f.file_name.slice(0, 200) } : {}) };
+  });
+}
+
 async function loadMedia(accountId: string, args: Args, kind: "video" | "image"): Promise<StoredFile[]> {
   const urls = kind === "video" ? [str(args, "video_url")].filter(Boolean) : list(args, "photo_urls");
   const ids = kind === "video" ? [str(args, "upload_id")].filter(Boolean) : list(args, "upload_ids");
-  if (kind === "video" && urls.length + ids.length !== 1) {
-    throw new ToolError('Give exactly one of "video_url" or "upload_id"');
+  const chat = attached(args, kind === "video" ? "video" : "photos");
+  const count = urls.length + ids.length + chat.length;
+  if (kind === "video" && count !== 1) {
+    throw new ToolError('Give exactly one of "video_url", "upload_id" or "video"');
   }
-  if (urls.length + ids.length === 0) throw new ToolError('Give "photo_urls" or "upload_ids"');
-  if (urls.length + ids.length > 35) throw new ToolError("At most 35 photos per post");
+  if (count === 0) throw new ToolError('Give "photo_urls", "upload_ids" or "photos"');
+  if (count > 35) throw new ToolError("At most 35 photos per post");
 
   const files: StoredFile[] = [];
   for (const id of ids) {
@@ -104,6 +120,7 @@ async function loadMedia(accountId: string, args: Args, kind: "video" | "image")
     files.push(file);
   }
   for (const url of urls) files.push(await importRemoteMedia(url));
+  for (const f of chat) files.push(await importRemoteMedia(f.url, f.name));
   for (const f of files) {
     if (!f.mime.startsWith(`${kind}/`)) throw new ToolError(`"${f.name}" is not ${kind === "video" ? "a video" : "an image"} file`);
   }
@@ -218,6 +235,20 @@ const common = {
   idempotency_key: { type: "string", description: "Any unique string. Reusing it returns the first post instead of posting twice." },
 };
 
+// The shape ChatGPT requires for a file parameter: all four fields declared, the
+// first two required. Named in _meta["openai/fileParams"]; other apps ignore it.
+const chatFile = {
+  type: "object",
+  properties: {
+    download_url: { type: "string" },
+    file_id: { type: "string" },
+    mime_type: { type: "string" },
+    file_name: { type: "string" },
+  },
+  required: ["download_url", "file_id"],
+  additionalProperties: false,
+};
+
 const tiktokPrivacy = {
   type: "string",
   enum: [...TIKTOK_PRIVACY],
@@ -295,6 +326,7 @@ export const TOOLS: Tool[] = [
         platforms: platformsProp(videoPlatforms),
         video_url: { type: "string", description: "Public https link to the video file itself, not a web page." },
         upload_id: { type: "string", description: "From create_upload, for a local file." },
+        video: { ...chatFile, description: "A video the user attached in the chat. Filled in by ChatGPT; other apps use video_url or upload_id." },
         ...common,
         youtube_privacy: { type: "string", enum: [...YOUTUBE_PRIVACY], description: "Defaults to public." },
         tiktok_privacy: tiktokPrivacy,
@@ -303,18 +335,20 @@ export const TOOLS: Tool[] = [
       additionalProperties: false,
     },
     annotations: POSTS,
+    _meta: { "openai/fileParams": ["video"] },
     run: (args, ctx) => submit("video", args, ctx, () => loadMedia(ctx.accountId, args, "video")),
   },
   {
     name: "post_photos",
     title: "Post photos",
-    description: "Posts one or more photos (a carousel where supported). Same publishing behaviour as upload_video.",
+    description: "Posts one or more photos with a caption to Instagram, Facebook, LinkedIn and other networks (a carousel where supported). Publishes publicly unless draft or scheduled_date says otherwise, so confirm the words and networks with the user first.",
     inputSchema: {
       type: "object",
       properties: {
         platforms: platformsProp(photoPlatforms),
         photo_urls: { type: "array", items: { type: "string" }, description: "Public https links to image files." },
-        upload_ids: { type: "array", items: { type: "string" }, description: "From create_upload, for local files." },
+        upload_ids: { type: "array", items: { type: "string" }, description: "From create_upload or make_image." },
+        photos: { type: "array", items: chatFile, description: "Images the user attached in the chat. Filled in by ChatGPT; other apps use photo_urls or upload_ids." },
         ...common,
         tiktok_privacy: tiktokPrivacy,
       },
@@ -322,12 +356,13 @@ export const TOOLS: Tool[] = [
       additionalProperties: false,
     },
     annotations: POSTS,
+    _meta: { "openai/fileParams": ["photos"] },
     run: (args, ctx) => submit("photos", args, ctx, () => loadMedia(ctx.accountId, args, "image")),
   },
   {
     name: "post_text",
     title: "Post text",
-    description: "Posts text only. YouTube, Instagram and TikTok need a video or photo, so they aren't available here.",
+    description: "Posts words only to Facebook, LinkedIn, Threads and others. YouTube, Instagram and TikTok need a video or photo, so they aren't available here. Publishes publicly unless draft or scheduled_date says otherwise, so confirm first.",
     inputSchema: {
       type: "object",
       properties: { platforms: platformsProp(textPlatforms), ...common },
@@ -451,6 +486,60 @@ export const TOOLS: Tool[] = [
           ? { guidelines: Object.fromEntries((networks.length ? networks : COPY_NETWORKS).map((n) => [n, COPY_RULES[n]])) }
           : {}),
       };
+    },
+  },
+  {
+    name: "write_social_post",
+    title: "Write a social post",
+    description:
+      "Writes a post for Facebook, LinkedIn, Instagram and other feeds from a short brief, one version per network, and describes a picture to go with it. For posts without a video. The result's post_with goes straight into post_text or, with a picture, post_photos. When written_by is \"template\", rewrite it yourself following the guidelines returned.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        topic: { type: "string", description: "What the post is about, with every fact to include: dates, prices, links. Nothing else is added." },
+        platforms: { type: "array", items: { type: "string", enum: [...SOCIAL_NETWORKS] }, description: "Default Facebook, LinkedIn and Instagram." },
+      },
+      required: ["topic"],
+      additionalProperties: false,
+    },
+    annotations: READS,
+    run: async (args, ctx) => {
+      const topic = str(args, "topic").slice(0, 5000);
+      if (!topic) throw new ToolError('Say what the post is about in "topic"');
+      const wanted = list(args, "platforms");
+      const unknown = wanted.find((p) => !(SOCIAL_NETWORKS as readonly string[]).includes(p));
+      if (unknown) throw new ToolError(`"${unknown}" isn't one of ${SOCIAL_NETWORKS.join(", ")}`);
+      const result = await writeSocial(ctx.accountId, { topic, networks: wanted as SocialNetwork[] });
+      const captions = Object.fromEntries(Object.entries(result.copy).map(([p, c]) => [p, c.caption]));
+      const networks = Object.keys(captions) as SocialNetwork[];
+      return {
+        written_by: result.written_by,
+        ...(result.note ? { note: result.note } : {}),
+        post_with: { platforms: networks, caption: captions[networks[0]], platform_captions: captions },
+        image_description: result.image_prompt,
+        issues: result.issues,
+        ...(networks.includes("instagram") ? { reminder: "Instagram needs a picture: use make_image, or the user's own." } : {}),
+        ...(result.written_by === "template" ? { guidelines: Object.fromEntries(networks.map((n) => [n, SOCIAL_RULES[n]])) } : {}),
+      };
+    },
+  },
+  {
+    name: "make_image",
+    title: "Make an image",
+    description:
+      "Makes a 4:5 picture for a social post from a description. Returns an upload_id for post_photos and a preview_url: show the user the preview and get a yes before posting it. Takes up to a minute. Limited to 20 a day.",
+    inputSchema: {
+      type: "object",
+      properties: { description: { type: "string", description: "Subject, setting, light and style. No logos or real people." } },
+      required: ["description"],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    run: async (args, ctx) => {
+      const description = str(args, "description").slice(0, 2000);
+      if (!description) throw new ToolError('Say what it should show in "description"');
+      const { media, url } = await makeImage(ctx.accountId, description);
+      return { upload_id: uploadIdFor(ctx.accountId, media.path), preview_url: `${ctx.baseUrl}${url}` };
     },
   },
   {
@@ -614,7 +703,7 @@ const scopeFor = (tool: Tool): Scope => (tool.annotations.readOnlyHint ? "posts:
 
 /** Only what the caller may use, so an agent isn't offered a tool that will refuse. */
 export const listTools = (scopes: readonly string[]) =>
-  TOOLS.filter((t) => scopes.includes(scopeFor(t))).map(({ name, title, description, inputSchema, annotations }) => ({ name, title, description, inputSchema, annotations }));
+  TOOLS.filter((t) => scopes.includes(scopeFor(t))).map(({ name, title, description, inputSchema, annotations, _meta }) => ({ name, title, description, inputSchema, annotations, ...(_meta ? { _meta } : {}) }));
 
 /** Runs a tool. Null when there is no such tool. */
 export async function callTool(name: string, args: Args, ctx: ToolContext) {
@@ -628,7 +717,7 @@ export async function callTool(name: string, args: Args, ctx: ToolContext) {
     const result = await tool.run(args, ctx);
     return { content: [{ type: "text", text: JSON.stringify(result, null, 2) }], isError: false };
   } catch (err) {
-    const known = err instanceof ToolError || err instanceof MediaError || err instanceof BlockedUrlError;
+    const known = err instanceof ToolError || err instanceof ImageError || err instanceof MediaError || err instanceof BlockedUrlError;
     if (!known) console.error(`[mcp] ${name} failed:`, err);
     const text = known ? (err as Error).message : "Something went wrong on the server. Try again.";
     return { content: [{ type: "text", text }], isError: true };

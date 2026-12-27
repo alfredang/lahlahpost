@@ -1,7 +1,7 @@
 import { requireSessionAccount } from "@/lib/session";
 import { db } from "@/lib/db";
 import { pageOptions } from "@/lib/facebook";
-import { getPlan } from "@/lib/plans";
+import { planFor } from "@/lib/plans";
 import { UsersClient } from "./users-client";
 
 export const metadata = { title: "User Management" };
@@ -14,7 +14,7 @@ export default async function UsersPage() {
     include: { socialAccounts: true },
     orderBy: { createdAt: "asc" },
   });
-  const plan = getPlan(account.plan);
+  const plan = planFor(account);
 
   return (
     <UsersClient

@@ -31,6 +31,8 @@ const FILES = [
   "sdk.test.mjs",
   "social.test.mjs",
   "social-copy.test.mts",
+  "plans.test.mts",
+  "addresses.test.mts",
   "composer-preview.test.mts",
   "platform-adapters.test.mts",
   "media-limits.test.mts",

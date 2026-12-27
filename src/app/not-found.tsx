@@ -9,15 +9,15 @@ export const metadata = { title: "Page not found", robots: { index: false, follo
 const WAYS = [
   { href: "/video", title: "Post a video", body: "To YouTube, Instagram, TikTok and more" },
   { href: "/social", title: "Write a social post", body: "AI writes it for Facebook, LinkedIn and Instagram" },
-  { href: "/#agents", title: "Connect Claude or Codex", body: "Copy one command and ask it to post" },
-  { href: "/#pricing", title: "See the plans", body: "Free to start, no card needed" },
+  { href: "/#agents", title: "Connect Claude or ChatGPT", body: "Paste one address and ask it to post" },
+  { href: "/#pricing", title: "See the plans", body: "Professional is free for one year, no card needed" },
 ];
 
 export default function NotFound() {
   return (
     <div className="flex min-h-screen flex-col">
       <PublicHeader />
-      <main className="hero-sky flex flex-1 items-center">
+      <main className="hero-paper flex flex-1 items-center">
         <div className="mx-auto grid w-full max-w-6xl items-center gap-8 px-4 py-8 md:grid-cols-[260px_minmax(0,1fr)]">
           <div className="posty mx-auto"><Mascot className="h-52 w-auto md:h-72" /></div>
           <div>

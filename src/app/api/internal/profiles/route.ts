@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { pageOptions } from "@/lib/facebook";
 import { requireSession } from "@/lib/internal-auth";
-import { getPlan } from "@/lib/plans";
+import { planFor } from "@/lib/plans";
 
 // GET — who is signed in, with their profiles and connected accounts. No tokens.
 export async function GET() {
@@ -51,7 +51,7 @@ export async function POST(req: NextRequest) {
     where: { id: auth },
     include: { _count: { select: { profiles: true } } },
   });
-  const plan = getPlan(account!.plan);
+  const plan = planFor(account!);
   if (account!._count.profiles >= plan.profiles) {
     return NextResponse.json(
       { success: false, error: `Profile limit reached (${plan.profiles} on the ${plan.name} plan). Upgrade to add more.` },

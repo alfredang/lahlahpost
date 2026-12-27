@@ -19,6 +19,8 @@ section("writing posts");
   check("every post has words", () => assert.ok(Object.values(r.data.copy).every((c) => c.caption.trim())));
   check("an image is described", () => assert.ok(r.data.image_prompt));
   check("a plain draft says why", () => assert.ok(r.data.written_by === "ai" || r.data.note));
+  const more = await req("POST", "/api/internal/social-copy", { json: { topic: "Pottery", networks: ["threads", "telegram"] }, cookie });
+  check("other networks when asked for", () => assert.deepStrictEqual(Object.keys(more.data.copy).sort(), ["telegram", "threads"]));
   const one = await req("POST", "/api/internal/social-copy", { json: { topic: "Pottery", networks: ["linkedin", "tiktok"] }, cookie });
   check("only the networks asked for", () => assert.deepStrictEqual(Object.keys(one.data.copy), ["linkedin"]));
 }

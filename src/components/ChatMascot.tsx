@@ -7,14 +7,14 @@ import { whatsappLink } from "@/lib/contact";
 const TOPICS = [
   { label: "Post my first video", text: "Hi, I'd like help posting my first video with LahLah Post." },
   { label: "Connect YouTube, Instagram or TikTok", text: "Hi, I'd like help connecting my channels to LahLah Post." },
-  { label: "Post from Claude or Codex", text: "Hi, I'd like help connecting LahLah Post to Claude or Codex." },
+  { label: "Post from Claude or ChatGPT", text: "Hi, I'd like help connecting LahLah Post to Claude or ChatGPT." },
   { label: "Choose a plan", text: "Hi, which LahLah Post plan suits me?" },
 ];
 
 const NUDGES = [
-  { say: "Your first 10 posts each month are free. Want a hand getting started?", text: TOPICS[0].text },
+  { say: "The Professional plan is free for your first year. Want a hand getting started?", text: TOPICS[0].text },
   { say: "I can help you connect YouTube, Instagram and TikTok.", text: TOPICS[1].text },
-  { say: "Did you know Claude and Codex can post your videos for you?", text: TOPICS[2].text },
+  { say: "Did you know Claude and ChatGPT can post for you?", text: TOPICS[2].text },
 ];
 
 const MUTE = "sp-chat-muted";
@@ -52,7 +52,7 @@ export function ChatMascot() {
     setNudge(null);
   }
 
-  const box = "pointer-events-auto rounded-2xl border border-brand-200 bg-white shadow-[0_18px_40px_-16px_rgba(20,50,120,0.45)] dark:border-white/15 dark:bg-slate-900";
+  const box = "pointer-events-auto rounded-2xl border border-brand-200 bg-white shadow-[0_18px_40px_-16px_rgba(92,38,17,0.45)] dark:border-white/15 dark:bg-slate-900";
 
   return (
     <div className="pointer-events-none fixed bottom-3 right-3 z-40 flex flex-col items-end gap-2 sm:bottom-4 sm:right-4">

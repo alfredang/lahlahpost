@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { requireSession } from "@/lib/internal-auth";
-import { getPlan } from "@/lib/plans";
+import { planFor } from "@/lib/plans";
 
 export async function POST(req: NextRequest) {
   const auth = await requireSession();
@@ -11,7 +11,7 @@ export async function POST(req: NextRequest) {
     where: { id: auth },
     include: { _count: { select: { teamInvites: true } } },
   });
-  const plan = getPlan(account!.plan);
+  const plan = planFor(account!);
   if (plan.team === 0) {
     return NextResponse.json(
       { success: false, error: "Team collaboration is available on Professional plans and above." },

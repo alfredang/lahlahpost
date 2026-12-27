@@ -23,11 +23,14 @@ function same(a: string, b: string): boolean {
   return x.length === y.length && timingSafeEqual(x, y);
 }
 
+/** Lets this account, and no other, post the stored file. */
+export const uploadIdFor = (accountId: string, key: string) => `${key}~${sign("owner", accountId, key)}`;
+
 export function createUploadTicket(accountId: string, filename: string) {
   const key = newUploadKey(mediaExt(filename));
   const exp = Date.now() + UPLOAD_LINK_TTL_MS;
   return {
-    uploadId: `${key}~${sign("owner", accountId, key)}`,
+    uploadId: uploadIdFor(accountId, key),
     path: `/api/mcp/upload/${key}?exp=${exp}&sig=${sign("write", key, exp)}`,
     expiresAt: new Date(exp),
   };

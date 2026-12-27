@@ -22,10 +22,10 @@
 - **Video marketing** (`/video`) — one video to YouTube, Instagram, TikTok and more: drop the file, pick channels, publish, schedule or save a draft, with live per-network progress
 - **Social marketing** (`/social`) — say what the post is about; Claude writes a version each for Facebook, LinkedIn and Instagram, with no image, an AI image (OpenAI) or your own. Edit, preview, then publish, schedule or save a draft
 - **Theme** — light (default), dark or the device's own setting
-- **Remote MCP server** (`/api/mcp`) — Claude, ChatGPT, n8n, Muse, Codex, Cursor and other MCP apps write copy, look up YouTube, upload videos and post. Users sign in with OAuth and can withhold posting; an API key works too. Setup steps are on the public `/mcp` page
+- **Remote MCP server** (`/api/mcp`) — Claude, ChatGPT, n8n, Muse, Codex, Cursor and other MCP apps write copy, make images, look up YouTube, and post videos, photos and text. ChatGPT can pass on a file attached in the chat. Users sign in with OAuth and can withhold posting; an API key works too. Setup steps are on the public `/mcp` page
 - **iPhone and Android apps** — separate repos, using this server's `/api/internal` routes with the normal session
 - **WhatsApp chat mascot** on the public pages; the number and support email live in `src/lib/contact.ts` (change them if you self-host)
-- **Light blue theme by default**, navy dark mode optional, sidebar dashboard, notifications, team management, simulated billing with invoices
+- **LahLah Ember theme**, light by default with a dark mode, sidebar dashboard, notifications, team management, simulated billing with invoices
 
 > **What's real:** fifteen of the 22 networks publish for real — Instagram, Facebook, LinkedIn, TikTok, YouTube and Threads over OAuth, plus Discord, Slack, Telegram, Bluesky, Dev.to, Hashnode, WordPress, Mastodon and Listmonk via a pasted credential. Every connected platform authenticates with a credential you can revoke on its own; the one platform-imposed caveat is surfaced rather than hidden — Hashnode's API requires a paid Pro plan on the publication. The remaining registry entries carry constraints/adaptation rules only and fail with a clear "integration is not yet available" rather than pretending to post. Analytics are collected from the Instagram, Facebook, TikTok and LinkedIn APIs — nothing is generated, and a metric a platform won't expose is stored as `NULL`, not `0`. Billing is still **simulated** (plan switches mint invoices without charging anything).
 
@@ -114,7 +114,8 @@ The endpoint is `https://<your-host>/api/mcp` (Streamable HTTP). Steps for each 
 **Sign in with OAuth** (Claude, ChatGPT, n8n, Claude Code, Codex, Cursor): add the endpoint as a custom
 connector and sign in. The server supports discovery, client registration and PKCE, and the consent page
 lets the user allow viewing only. Apps are listed, and disconnected, under **Connected Apps**. Set
-`PUBLIC_BASE_URL` to the public address, because it becomes the OAuth issuer.
+`PUBLIC_BASE_URL` to the public address, because it becomes the OAuth issuer. Our own site answers on two
+addresses, and each is its own issuer (`requestBase` in `src/lib/base-url.ts`).
 
 ```bash
 claude mcp add --transport http --scope user lahlah-post https://<your-host>/api/mcp
@@ -125,7 +126,7 @@ claude mcp add --transport http --scope user lahlah-post https://<your-host>/api
 | Tools | |
 |---|---|
 | Post | `list_accounts` `create_upload` `upload_video` `post_photos` `post_text` `get_post_status` `list_posts` `cancel_scheduled_post` |
-| Write | `write_post_copy` `check_post_copy` |
+| Write | `write_post_copy` `check_post_copy` `write_social_post` `make_image` |
 | Research | `youtube_search` `youtube_popular` `youtube_channel_videos` `get_post_results` |
 
 For a file on your computer the agent calls `create_upload`, sends the file to the returned URL, then calls
@@ -175,7 +176,7 @@ LinkedIn + Facebook. See [tests/README.md](tests/README.md) for details.
 
 ## Acknowledgements
 
-- Feature set inspired by multi-platform posting APIs; UI is an original design (light-first, light blue, Space Grotesk + JetBrains Mono)
+- Feature set inspired by multi-platform posting APIs; UI is an original design (light-first, LahLah Ember, Space Grotesk + JetBrains Mono)
 - Built with [Next.js](https://nextjs.org), [Prisma](https://prisma.io), [Tailwind CSS](https://tailwindcss.com), [Recharts](https://recharts.org)
 
 ---

@@ -352,8 +352,8 @@ export function AnalyticsClient({
               <AreaChart data={globalSeries} margin={{ top: 10, right: 10, bottom: 0, left: 0 }}>
                 <defs>
                   <linearGradient id="metricFill" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#1d5bf0" stopOpacity={0.3} />
-                    <stop offset="100%" stopColor="#1d5bf0" stopOpacity={0} />
+                    <stop offset="0%" stopColor="#e8743b" stopOpacity={0.3} />
+                    <stop offset="100%" stopColor="#e8743b" stopOpacity={0} />
                   </linearGradient>
                 </defs>
                 <CartesianGrid strokeDasharray="3 3" stroke="currentColor" opacity={0.1} />
@@ -365,7 +365,7 @@ export function AnalyticsClient({
                   formatter={(v) => [Number(v).toLocaleString(), chartLabel]}
                 />
                 <Legend />
-                <Area type="monotone" dataKey="value" name={chartLabel} stroke="#1d5bf0" strokeWidth={2} fill="url(#metricFill)" />
+                <Area type="monotone" dataKey="value" name={chartLabel} stroke="#e8743b" strokeWidth={2} fill="url(#metricFill)" />
               </AreaChart>
             </ResponsiveContainer>
           )}
@@ -523,7 +523,7 @@ export function AnalyticsClient({
                             <XAxis dataKey="date" tick={{ fontSize: 10 }} stroke="#94a3b8" />
                             <YAxis tick={{ fontSize: 10 }} stroke="#94a3b8" width={48} />
                             <Tooltip contentStyle={{ borderRadius: 12, fontSize: 12 }} labelStyle={{ color: "#0f172a", fontWeight: 600 }} />
-                            <Area type="monotone" dataKey={chartKey} stroke={PLATFORM_MAP[acc.platform]?.color ?? "#1d5bf0"} strokeWidth={2} fillOpacity={0.12} fill={PLATFORM_MAP[acc.platform]?.color ?? "#1d5bf0"} />
+                            <Area type="monotone" dataKey={chartKey} stroke={PLATFORM_MAP[acc.platform]?.color ?? "#e8743b"} strokeWidth={2} fillOpacity={0.12} fill={PLATFORM_MAP[acc.platform]?.color ?? "#e8743b"} />
                           </AreaChart>
                         </ResponsiveContainer>
                       </div>

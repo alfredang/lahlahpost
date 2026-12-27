@@ -216,10 +216,13 @@ Before delivering any UI code, verify:
 
 - **Theme**: light is the default on the landing page and the dashboard. Dark is a choice in the
   theme toggle and must stay fully supported.
-- **Colour** (light blue since 23 Dec 2026, following exams.tertiaryinfotech.com): page `#f4f8ff`, white
-  cards, pale blue `.hero-sky` gradient with dots, ink `#0e1a33`, actions `brand-600` `#1d5bf0` with white
-  text. Dark mode is navy `#070f22`. Use the `brand-*` scale in `globals.css`. Green, amber and red mean
-  success, waiting and failed only. Network colours appear only in their own icons.
+- **Colour** (LahLah Ember since 28 Dec 2026, shared with the LahLah apps): warm paper page `#f3f1eb`, white
+  cards, `.hero-paper` gradient with dots, ink `#1c1b19`. Main buttons are `brand-500` `#e8743b` with ink
+  text, never white. Links and white-on-colour use `brand-600` `#b24a18`. Dark mode is warm charcoal `#1c1b19`.
+  Use the `brand-*` scale in `globals.css`; `slate-*` is remapped there to the warm neutrals. Green, amber and
+  red mean success, waiting and failed only. Network colours appear only in their own icons.
+- **Icon**: the app icon, an ember paper plane in a ring. `LogoMark`, `app/icon.svg`, `favicon.ico`,
+  `apple-icon.png` and `public/app-icon-1024.png` are the same drawing: change them together.
 - **Spacing**: landing sections `py-6 lg:py-8`, cards `p-5`, card grids `gap-4`, dashboard full width up to
   1400px. No pills, no small label above a heading; status is a dot and coloured text (`StatusBadge`).
 - **Shared parts**: `PublicHeader`, `Footer` (public), `AppFooter` (dashboard), `EmptyGuide` for a page with
@@ -227,8 +230,11 @@ Before delivering any UI code, verify:
 - **Mascot**: Posty the courier bird (`Mascot`, `.posty` wrapper for its loops). `ChatMascot` opens WhatsApp
   on the landing, legal and 404 pages only.
 - **Typography**: Space Grotesk for everything, JetBrains Mono for code only.
-- **Signature**: the clip stage (`src/app/clip-stage.tsx`): one clip dealt into YouTube, Instagram and
-  TikTok frames. It is the one bold element, so keep everything around it quiet.
+- **Signature**: the stage (`src/app/clip-stage.tsx`): one clip dealt into YouTube, Instagram and TikTok
+  frames, taking turns with one written post for Facebook, LinkedIn and Instagram. Turns stop when the visitor
+  takes over, off screen and under reduced motion. Keep everything around it quiet.
+- **Free for one year**: `planFor()` and `freeYearEnds()` in `lib/plans.ts` decide it. Never read limits
+  straight from `account.plan`. The phone apps don't mention it.
 - **Motion**: one orchestrated sequence on load, then only motion that answers an action (publish,
   upload progress, a posted channel). Respect `prefers-reduced-motion`. No fade-up on every section.
 - **Navigation**: fixed left sidebar on desktop, top bar and drawer on mobile. "Post video" comes first

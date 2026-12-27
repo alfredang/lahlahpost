@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "./db";
-import { getPlan } from "./plans";
+import { planFor } from "./plans";
 import { uploadsUsedThisCycle } from "./usage";
 
 export function generateApiKey(): { key: string; hashed: string; prefix: string } {
@@ -50,7 +50,7 @@ export async function logApiRequest(accountId: string, req: NextRequest, status:
 export async function checkUploadQuota(accountId: string): Promise<NextResponse | null> {
   const account = await db.account.findUnique({ where: { id: accountId } });
   if (!account) return NextResponse.json({ success: false, error: "Account not found" }, { status: 401 });
-  const plan = getPlan(account.plan);
+  const plan = planFor(account);
   const used = await uploadsUsedThisCycle(accountId);
   if (used >= plan.uploadsPerMonth) {
     return NextResponse.json(

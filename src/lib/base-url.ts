@@ -5,6 +5,24 @@ export function appBaseUrl(origin: string): string {
   return (process.env.PUBLIC_BASE_URL || origin).replace(/\/$/, "");
 }
 
+/** The address people should be given. */
+export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://lahlahpost.tertiaryinfotech.com").replace(/\/$/, "");
+
+// The live site answers on its new and its old address, and an AI app stays tied
+// to the one it was added with, so both count as this server.
+const SHARED = [SITE_URL, "https://socialmediapost.tertiaryinfotech.com"];
+export function ownAddresses(): string[] {
+  const main = process.env.PUBLIC_BASE_URL?.replace(/\/$/, "");
+  if (!main) return [];
+  return SHARED.includes(main) ? SHARED : [main];
+}
+
+/** The address this request came in on, when it is one of ours; otherwise the main one. */
+export function requestBase(req: { headers: { get(name: string): string | null } }, origin: string): string {
+  const host = req.headers.get("host");
+  return ownAddresses().find((a) => new URL(a).host === host) ?? appBaseUrl(origin);
+}
+
 // Normalises a base URL the USER typed — a Mastodon instance, a WordPress
 // site, a Listmonk install. Adds https:// when the scheme is
 // missing, drops query/hash/trailing slash, keeps any path (installs commonly

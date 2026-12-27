@@ -2,10 +2,12 @@ import Link from "next/link";
 import { ChatMascot } from "@/components/ChatMascot";
 import { PublicHeader } from "@/components/PublicHeader";
 import { Footer } from "@/components/Footer";
+import { Mascot } from "@/components/Mascot";
 import { McpConnect } from "@/components/McpConnect";
 import { PlatformIcon } from "@/components/PlatformIcon";
 import { CONNECTABLE_PLATFORM_SET, PLATFORMS } from "@/lib/platforms";
-import { PLANS } from "@/lib/plans";
+import { FREE_YEAR_PLAN, PLANS } from "@/lib/plans";
+import { SITE_URL } from "@/lib/base-url";
 import { getSessionAccountId } from "@/lib/session";
 import { ClipStage } from "./clip-stage";
 import { CurlTabs } from "./landing-curl-tabs";
@@ -13,9 +15,9 @@ import { CurlTabs } from "./landing-curl-tabs";
 const NETWORKS = PLATFORMS.filter((p) => CONNECTABLE_PLATFORM_SET.has(p.id));
 
 export const metadata = {
-  title: "LahLah Post: post one video to YouTube, Instagram and TikTok",
+  title: "LahLah Post: post videos and social posts to every channel",
   description:
-    "Add a video once and publish it to YouTube, Instagram, TikTok and more. Schedule it, post from Claude, ChatGPT or n8n, or use one API call.",
+    "Post one video to YouTube, Instagram and TikTok, or let AI write a post for Facebook, LinkedIn and more. Free for one year, and it works from Claude and ChatGPT.",
 };
 
 const PER_CHANNEL = [
@@ -58,30 +60,35 @@ export default async function LandingPage() {
   const signedIn = Boolean(await getSessionAccountId());
   const start = signedIn ? "/video" : "/login";
   const write = signedIn ? "/social" : "/login?next=/social";
-  const baseUrl = process.env.PUBLIC_BASE_URL?.replace(/\/$/, "") || "https://lahlahpost.tertiaryinfotech.com";
 
   return (
     <div className="flex min-h-screen flex-col">
       <PublicHeader />
 
       <main className="flex-1">
-        <section className="hero-sky overflow-hidden">
+        <section className="hero-paper overflow-hidden">
           <div className="mx-auto grid max-w-7xl items-center gap-8 px-4 py-6 lg:grid-cols-[minmax(0,1fr)_520px] lg:py-8">
             <div>
               <h1 className="max-w-2xl text-balance text-5xl font-bold leading-[1.04] tracking-[-0.03em] text-slate-950 dark:text-white sm:text-6xl xl:text-7xl">
-                Post one video to YouTube, Instagram and TikTok
+                Post videos and social posts to every channel at once
               </h1>
               <p className="mt-4 max-w-lg text-lg leading-relaxed text-slate-700 dark:text-slate-300">
-                Drop the file in and press publish. LahLah Post can write the title, captions and
-                hashtags for each channel, and it gives you the links.
+                Send one video to YouTube, Instagram and TikTok, or let AI write a post for Facebook,
+                LinkedIn and more. Press publish once and get the links.
               </p>
-              <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3">
-                <Link href={start} className="btn-primary px-7 py-3.5 text-base">Post your first video</Link>
-                <Link href="/mcp" className="font-semibold text-slate-900 underline decoration-brand-500 decoration-2 underline-offset-4 hover:text-brand-600 dark:text-white">
+              <p className="mt-5 flex items-center gap-4 text-slate-800 dark:text-slate-200">
+                <span className="text-6xl font-bold tracking-tight text-brand-600 dark:text-brand-400">$0</span>
+                <span className="max-w-xs leading-snug">
+                  <strong className="block text-lg text-slate-950 dark:text-white">Free for one year</strong>
+                  The {FREE_YEAR_PLAN.name} plan, normally ${FREE_YEAR_PLAN.monthly} a month. No card needed.
+                </span>
+              </p>
+              <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-3">
+                <Link href={start} className="btn-primary px-7 py-3.5 text-base">{signedIn ? "Post a video" : "Start my free year"}</Link>
+                <Link href="/mcp" className="font-semibold text-slate-900 underline decoration-brand-500 decoration-2 underline-offset-4 hover:text-brand-600 dark:text-white dark:hover:text-brand-400">
                   Post from Claude or ChatGPT
                 </Link>
               </div>
-              <p className="mt-4 text-sm text-slate-700 dark:text-slate-300">Free for {PLANS[0].uploadsPerMonth} posts a month. No card needed.</p>
             </div>
             <ClipStage />
           </div>
@@ -121,25 +128,26 @@ export default async function LandingPage() {
           </div>
         </section>
 
-        <section id="social" className="scroll-mt-16 bg-brand-700 py-6 text-white lg:py-8">
+        <section id="social" className="scroll-mt-16 bg-brand-100 py-6 dark:bg-slate-900 lg:py-8">
           <div className="rise mx-auto grid max-w-7xl items-center gap-6 px-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-10">
             <div>
-              <h2 className="text-balance text-3xl font-bold tracking-tight sm:text-4xl">No video? Let AI write the post.</h2>
-              <p className="mt-3 text-lg text-brand-100">
+              <h2 className={H2}>No video? Let AI write the post.</h2>
+              <p className="mt-3 text-lg text-slate-700 dark:text-slate-300">
                 Say what it&rsquo;s about in a sentence or two. You get a post each for Facebook, LinkedIn and
-                Instagram, with an AI image, your own image or none. Edit them, then publish or schedule.
+                Instagram, plus Threads, Bluesky, Mastodon, Telegram and Discord if you connect them. Add an AI
+                image, your own or none.
               </p>
-              <Link href={write} className="mt-5 inline-flex rounded-xl bg-white px-7 py-3.5 font-bold text-brand-800 transition duration-150 hover:bg-brand-100 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+              <Link href={write} className="btn-primary mt-5 px-7 py-3.5 text-base">
                 Write a social post
               </Link>
             </div>
             <div aria-label="Example">
-              <p className="rounded-2xl rounded-bl-sm bg-brand-950 px-5 py-3.5">
+              <p className="rounded-2xl rounded-bl-sm bg-brand-950 px-5 py-3.5 text-white dark:bg-slate-800">
                 <span className="font-semibold">You write: </span>weekend pottery class for beginners, starts 6 February, eight places
               </p>
               <ul className="mt-3 grid gap-3 sm:grid-cols-3">
                 {SOCIAL_EXAMPLE.map((e) => (
-                  <li key={e.id} className="rounded-2xl bg-white p-4 text-slate-800 transition duration-200 hover:-translate-y-1 dark:bg-slate-900 dark:text-slate-200">
+                  <li key={e.id} className="rounded-2xl bg-white p-4 text-slate-800 transition duration-200 hover:-translate-y-1 dark:bg-slate-950 dark:text-slate-200">
                     <p className="flex items-center gap-2 font-bold text-slate-950 dark:text-white"><PlatformIcon platform={e.id} size={18} /> {e.name}</p>
                     <p className="mt-2 text-sm leading-relaxed">{e.text}</p>
                   </li>
@@ -149,17 +157,17 @@ export default async function LandingPage() {
           </div>
         </section>
 
-        <section id="agents" className="scroll-mt-16 bg-brand-50 py-6 dark:bg-slate-900 lg:py-8">
+        <section id="agents" className="scroll-mt-16 bg-background py-6 dark:bg-slate-950 lg:py-8">
           <div className="rise mx-auto grid max-w-7xl gap-6 px-4 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-10">
             <div className="min-w-0">
               <h2 className={H2}>Ask your AI app to post it</h2>
               <p className="mb-4 mt-3 max-w-xl text-lg text-slate-700 dark:text-slate-300">
-                Connect Claude, ChatGPT, n8n, Muse or any app that supports MCP. Sign in once, then ask in
-                plain words. <Link href="/mcp" className="font-semibold text-brand-700 underline underline-offset-4 dark:text-brand-300">See what you can ask</Link>
+                Connect Claude, ChatGPT, n8n, Muse or any app that supports MCP. It can write and post videos,
+                photos and text on every channel you connect. <Link href="/mcp" className="font-semibold text-brand-700 underline underline-offset-4 dark:text-brand-300">See what you can ask</Link>
               </p>
-              <McpConnect baseUrl={baseUrl} />
+              <McpConnect baseUrl={SITE_URL} />
             </div>
-            <div className="flex flex-col justify-center gap-3 rounded-2xl bg-brand-950 p-5 text-[15px]" aria-label="Example conversation">
+            <div className="flex flex-col justify-center gap-3 rounded-2xl bg-brand-950 p-5 text-[15px] dark:bg-slate-900" aria-label="Example conversation">
               <p className="ml-auto w-fit max-w-[88%] rounded-2xl rounded-br-sm bg-brand-600 px-4 py-2.5 font-medium text-white">
                 Post launch.mp4 to YouTube, Instagram and TikTok tomorrow at 9am
               </p>
@@ -199,25 +207,45 @@ export default async function LandingPage() {
           </div>
         </section>
 
-        <section id="pricing" className="scroll-mt-16 bg-brand-50 py-6 dark:bg-slate-900 lg:py-8">
-          <div className="rise mx-auto max-w-7xl px-4">
-            <div className="flex flex-wrap items-center justify-between gap-4">
-              <h2 className={H2}>Start free, pay when you post more</h2>
-              <Link href={start} className="btn-primary px-7 py-3.5 text-base">Post your first video</Link>
-            </div>
-            <dl className="mt-5 grid gap-px overflow-hidden rounded-2xl border border-brand-200 bg-brand-200 dark:border-white/10 dark:bg-white/10 sm:grid-cols-2 lg:grid-cols-5">
-              {PLANS.map((p) => (
-                <div key={p.id} className="bg-white p-5 transition-colors last:sm:col-span-2 last:lg:col-span-1 hover:bg-brand-100 dark:bg-slate-950 dark:hover:bg-brand-950">
-                  <dt className="font-semibold text-slate-900 dark:text-white">{p.name}</dt>
-                  <dd className="mt-1 text-4xl font-bold tracking-tight text-slate-950 dark:text-white">
-                    ${p.monthly}<span className="text-base font-medium text-slate-600 dark:text-slate-400"> a month</span>
-                  </dd>
-                  <dd className="mt-2 text-slate-700 dark:text-slate-300">
-                    {p.uploadsPerMonth.toLocaleString("en-US")} posts a month, {p.profiles} {p.profiles === 1 ? "profile" : "profiles"}
-                    {p.team ? `, ${p.team} teammates` : ""}
-                  </dd>
+        <section id="pricing" className="scroll-mt-16 bg-background py-6 dark:bg-slate-900 lg:py-8">
+          <div className="rise mx-auto grid max-w-7xl gap-4 px-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+            <div className="flex flex-col justify-between gap-5 rounded-2xl bg-gradient-to-br from-brand-600 to-brand-800 p-6 text-white">
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <h2 className="text-balance text-4xl font-bold tracking-tight sm:text-5xl">Free for one year</h2>
+                  <p className="mt-3 text-lg">
+                    Every account gets the {FREE_YEAR_PLAN.name} plan free for 12 months: {FREE_YEAR_PLAN.uploadsPerMonth} posts
+                    a month, {FREE_YEAR_PLAN.profiles} profiles and {FREE_YEAR_PLAN.team} teammates.
+                  </p>
                 </div>
-              ))}
+                <div className="posty hidden shrink-0 sm:block"><Mascot className="h-32 w-auto" /></div>
+              </div>
+              <div>
+                <Link href={start} className="inline-flex rounded-xl bg-white px-7 py-3.5 font-bold text-brand-800 transition duration-150 hover:bg-brand-100 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+                  {signedIn ? "Post a video" : "Start my free year"}
+                </Link>
+                <p className="mt-3 text-sm">
+                  No card needed. After 12 months you move to the Free plan, and you only pay if you choose to.
+                </p>
+              </div>
+            </div>
+            <dl className="divide-y divide-slate-200 overflow-hidden rounded-2xl border border-slate-200 bg-white dark:divide-white/10 dark:border-white/10 dark:bg-slate-950">
+              {PLANS.map((p) => {
+                const offer = p.id === FREE_YEAR_PLAN.id;
+                return (
+                  <div key={p.id} className={`grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 px-5 py-3.5 sm:grid-cols-[130px_minmax(0,1fr)_auto] ${offer ? "bg-brand-50 dark:bg-brand-900/40" : ""}`}>
+                    <dt className="font-bold text-slate-950 dark:text-white">{p.name}</dt>
+                    <dd className="col-start-1 row-start-2 text-slate-700 dark:text-slate-300 sm:col-start-2 sm:row-start-1">
+                      {p.uploadsPerMonth.toLocaleString("en-US")} posts a month, {p.profiles} {p.profiles === 1 ? "profile" : "profiles"}
+                      {p.team ? `, ${p.team} teammates` : ""}
+                    </dd>
+                    <dd className="row-span-2 text-right text-2xl font-bold tracking-tight text-slate-950 dark:text-white sm:row-span-1">
+                      {offer ? <><s className="mr-2 text-base font-medium text-slate-600 dark:text-slate-300">${p.monthly}</s>$0</> : `$${p.monthly}`}
+                      <span className="block text-sm font-medium tracking-normal text-slate-600 dark:text-slate-400">{offer ? "for your first year" : "a month"}</span>
+                    </dd>
+                  </div>
+                );
+              })}
             </dl>
           </div>
         </section>

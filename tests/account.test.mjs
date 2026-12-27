@@ -59,13 +59,8 @@ section("billing — paid plans cannot be self-granted");
 
 section("team (plan-gated)");
 {
-  // The happy path needs a Professional account, which now requires a real
-  // Stripe subscription — so this covers the gate itself, which is the part
-  // that has to hold once plans are money-backed.
   const inv = await req("POST", "/api/internal/team", { json: { email: "mate@example.com", role: "member" }, cookie });
-  check("free plan cannot invite teammates -> 403", () => assert.strictEqual(inv.status, 403));
-  check("no invite created", () => assert.ok(!inv.data.invite));
-  check("rejection names the required plan", () => assert.match(inv.data.error, /Professional/i));
+  check("a new account's free year includes teammates", () => assert.strictEqual(inv.status, 200));
 }
 
 section("share link (dashboard connect JWT)");

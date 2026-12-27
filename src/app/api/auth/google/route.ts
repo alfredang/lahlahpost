@@ -16,6 +16,16 @@ export async function GET(req: NextRequest) {
     return NextResponse.redirect(new URL("/login?error=google-not-configured", base));
   }
 
+  // Google only returns to the main address, where a cookie set on another one is
+  // missing. Start there instead, so `next` survives. `moved` stops a loop.
+  const host = req.headers.get("host");
+  if (host && host !== new URL(base).host && !req.nextUrl.searchParams.has("moved")) {
+    const to = new URL("/api/auth/google?moved=1", base);
+    const next = safeNext(req.nextUrl.searchParams.get("next"));
+    if (next) to.searchParams.set("next", next);
+    return NextResponse.redirect(to);
+  }
+
   const redirectUri = `${base}/api/auth/google/callback`;
   const url = new URL("https://accounts.google.com/o/oauth2/v2/auth");
   url.searchParams.set("client_id", clientId);

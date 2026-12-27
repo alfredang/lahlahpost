@@ -1,6 +1,6 @@
 import { requireSessionAccount } from "@/lib/session";
 import { db } from "@/lib/db";
-import { getPlan } from "@/lib/plans";
+import { planFor } from "@/lib/plans";
 import { monthlyUsage } from "@/lib/usage";
 import { ApiKeysClient } from "./api-keys-client";
 
@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 export default async function ApiKeysPage() {
   const account = await requireSessionAccount();
-  const plan = getPlan(account.plan);
+  const plan = planFor(account);
 
   const [keys, usage] = await Promise.all([
     // Revoked keys are hidden: they can never authenticate again and their

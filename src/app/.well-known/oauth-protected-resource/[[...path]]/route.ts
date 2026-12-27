@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { appBaseUrl } from "@/lib/base-url";
+import { requestBase } from "@/lib/base-url";
 import { ALL_SCOPES, CORS, mcpUrl, preflight } from "@/lib/oauth";
 
 export const dynamic = "force-dynamic";
@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 export async function GET(req: NextRequest, { params }: { params: Promise<{ path?: string[] }> }) {
   const path = (await params).path?.join("/");
   if (path && path !== "api/mcp") return Response.json({ error: "not_found" }, { status: 404, headers: CORS });
-  const base = appBaseUrl(req.nextUrl.origin);
+  const base = requestBase(req, req.nextUrl.origin);
   return Response.json(
     {
       resource: mcpUrl(base),

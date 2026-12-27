@@ -1,12 +1,12 @@
 import { NextRequest } from "next/server";
-import { appBaseUrl } from "@/lib/base-url";
+import { requestBase } from "@/lib/base-url";
 import { ALL_SCOPES, CORS, preflight } from "@/lib/oauth";
 
 export const dynamic = "force-dynamic";
 
 // RFC 8414.
 export function GET(req: NextRequest) {
-  const base = appBaseUrl(req.nextUrl.origin);
+  const base = requestBase(req, req.nextUrl.origin);
   const authMethods = ["none", "client_secret_basic", "client_secret_post"];
   return Response.json(
     {

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { authenticateApiKey } from "@/lib/apikey";
-import { getPlan } from "@/lib/plans";
+import { planFor } from "@/lib/plans";
 
 // GET /api/uploadposts/ffmpeg/usage
 export async function GET(req: NextRequest) {
@@ -9,7 +9,7 @@ export async function GET(req: NextRequest) {
   if (auth instanceof NextResponse) return auth;
 
   const account = await db.account.findUnique({ where: { id: auth.accountId } });
-  const plan = getPlan(account!.plan);
+  const plan = planFor(account!);
   const monthStart = new Date();
   monthStart.setDate(1);
   monthStart.setHours(0, 0, 0, 0);

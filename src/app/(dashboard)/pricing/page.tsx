@@ -1,5 +1,5 @@
 import { requireSessionAccount } from "@/lib/session";
-import { getPlan } from "@/lib/plans";
+import { freeYearEnds, planFor } from "@/lib/plans";
 import { monthlyUsage } from "@/lib/usage";
 import { isBillingConfigured } from "@/lib/billing";
 import { PricingClient } from "./pricing-client";
@@ -14,12 +14,13 @@ export default async function PricingPage({
 }) {
   const account = await requireSessionAccount();
   const usage = await monthlyUsage(account.id);
-  const plan = getPlan(account.plan);
+  const plan = planFor(account);
   const { checkout } = await searchParams;
 
   return (
     <PricingClient
       currentPlan={account.plan}
+      freeUntil={freeYearEnds(account)?.toISOString() ?? null}
       currentInterval={account.planInterval}
       checkoutResult={checkout ?? null}
       billingConfigured={isBillingConfigured()}

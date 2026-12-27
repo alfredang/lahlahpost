@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { authenticateApiKey } from "@/lib/apikey";
-import { getPlan } from "@/lib/plans";
+import { planFor } from "@/lib/plans";
 
 // GET /api/uploadposts/users — list profiles (whitelabel user management)
 export async function GET(req: NextRequest) {
@@ -44,7 +44,7 @@ export async function POST(req: NextRequest) {
     where: { id: auth.accountId },
     include: { _count: { select: { profiles: true } } },
   });
-  const plan = getPlan(account!.plan);
+  const plan = planFor(account!);
   if (account!._count.profiles >= plan.profiles) {
     return NextResponse.json(
       { success: false, error: `Profile limit reached (${plan.profiles} on the ${plan.name} plan)` },

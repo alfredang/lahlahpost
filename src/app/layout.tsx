@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Space_Grotesk, JetBrains_Mono } from "next/font/google";
 import { THEME_SCRIPT } from "@/lib/theme";
+import { SITE_URL } from "@/lib/base-url";
 import "./globals.css";
 
 const grotesk = Space_Grotesk({
@@ -17,7 +18,6 @@ const jbmono = JetBrains_Mono({
 
 // Production origin. Used for absolute canonical / OG URLs; the env var lets a
 // staging build point elsewhere.
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://lahlahpost.tertiaryinfotech.com";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -26,18 +26,18 @@ export const metadata: Metadata = {
   // canonical" was raised for pages that had no canonical at all).
   alternates: { canonical: "./" },
   title: {
-    default: "LahLah Post: post one video to YouTube, Instagram and TikTok",
+    default: "LahLah Post: post videos and social posts to every channel",
     template: "%s · LahLah Post",
   },
   description:
-    "Add a video once and publish it to YouTube, Instagram, TikTok and more. Schedule it, post from Claude or Codex, or use one API call.",
+    "Post one video to YouTube, Instagram and TikTok, or let AI write a post for Facebook, LinkedIn and more. The Professional plan is free for one year.",
   keywords: [
     "social media API", "post to all platforms", "social media scheduler",
     "social media automation", "TikTok API", "Instagram API", "YouTube API",
   ],
   openGraph: {
-    title: "LahLah Post: post one video to YouTube, Instagram and TikTok",
-    description: "Upload once, publish everywhere. Scheduling, analytics and whitelabel included.",
+    title: "LahLah Post: post videos and social posts to every channel",
+    description: "One video or one written post, sent to every channel you choose. Free for one year.",
     type: "website",
     siteName: "LahLah Post",
   },

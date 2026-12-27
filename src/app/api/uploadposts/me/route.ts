@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { authenticateApiKey } from "@/lib/apikey";
-import { getPlan } from "@/lib/plans";
+import { freeYearEnds, planFor } from "@/lib/plans";
 import { uploadsUsedThisCycle } from "@/lib/usage";
 
 // GET /api/uploadposts/me — validate key, return account + plan info
@@ -14,7 +14,7 @@ export async function GET(req: NextRequest) {
     include: { profiles: { select: { name: true } } },
   });
   if (!account) return NextResponse.json({ success: false, error: "Account not found" }, { status: 404 });
-  const plan = getPlan(account.plan);
+  const plan = planFor(account);
 
   const uploadsThisMonth = await uploadsUsedThisCycle(account.id);
 
@@ -22,6 +22,7 @@ export async function GET(req: NextRequest) {
     success: true,
     email: account.email,
     plan: plan.id,
+    plan_free_until: freeYearEnds(account)?.toISOString() ?? null,
     limits: {
       profiles: plan.profiles,
       uploads_per_month: plan.uploadsPerMonth,

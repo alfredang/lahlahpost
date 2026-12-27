@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { getSessionAccount } from "@/lib/session";
+import { planFor } from "@/lib/plans";
 import { Navbar } from "@/components/Navbar";
 import { AppFooter } from "@/components/Footer";
 import type { Metadata } from "next";
@@ -14,7 +15,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
 
   return (
     <div className="flex min-h-screen flex-col">
-      <Navbar email={account.email} plan={account.plan} isAdmin={account.role === "admin"} />
+      <Navbar email={account.email} plan={planFor(account).name} isAdmin={account.role === "admin"} />
       <div className="flex flex-1 flex-col lg:pl-60">
         <main className="mx-auto w-full max-w-[1400px] flex-1 px-4 py-5 sm:px-6">{children}</main>
         <AppFooter />

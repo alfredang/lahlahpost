@@ -6,6 +6,7 @@
 // work on /api/mcp only: the REST API looks keys up in ApiKey and never here.
 
 import { createHash, randomBytes, timingSafeEqual } from "crypto";
+import { ownAddresses } from "./base-url";
 import { db } from "./db";
 
 export const SCOPES = {
@@ -153,6 +154,8 @@ export const AUTHORIZE_PARAMS = [
 ] as const;
 
 export type AuthorizeRequest = {
+  /** Which of our addresses the app knows us by. */
+  issuer: string;
   client: { id: string; name: string };
   redirectUri: string;
   scopes: Scope[];
@@ -176,7 +179,10 @@ export function authorizeRedirect(base: string, redirectUri: string, state: stri
   return u.toString();
 }
 
-export async function checkAuthorizeRequest(base: string, p: Record<string, string>): Promise<AuthorizeCheck> {
+export async function checkAuthorizeRequest(current: string, p: Record<string, string>): Promise<AuthorizeCheck> {
+  // Signing in can move the person to our other address. The app still expects
+  // the answer from the one it was added with, which is the one it names.
+  const base = addressOf(current, p.resource) ?? current;
   const client = p.client_id ? await db.oAuthClient.findUnique({ where: { id: p.client_id } }) : null;
   if (!client) {
     return { ok: false, message: "This app isn't registered here any more. Remove the connector in the app and add it again." };
@@ -192,10 +198,11 @@ export async function checkAuthorizeRequest(base: string, p: Record<string, stri
   if (p.code_challenge_method !== "S256" || !/^[A-Za-z0-9_-]{43}$/.test(p.code_challenge ?? "")) {
     return bad("invalid_request", "PKCE with code_challenge_method=S256 is required");
   }
-  if (p.resource && !resourceIsOurs(base, p.resource)) return bad("invalid_target", `The only resource here is ${mcpUrl(base)}`);
+  if (p.resource && !addressOf(current, p.resource)) return bad("invalid_target", `The only resource here is ${mcpUrl(base)}`);
   return {
     ok: true,
     request: {
+      issuer: base,
       client: { id: client.id, name: client.name },
       redirectUri: p.redirect_uri,
       scopes: parseScopes(p.scope),
@@ -207,9 +214,9 @@ export async function checkAuthorizeRequest(base: string, p: Record<string, stri
 
 // Clients send the server URL or just its origin, with or without a slash. Both
 // name this server, and its tokens are only ever valid on /api/mcp.
-function resourceIsOurs(base: string, resource: string) {
-  const r = resource.replace(/\/+$/, "");
-  return r === mcpUrl(base) || r === base;
+function addressOf(current: string, resource: string | null | undefined): string | undefined {
+  const r = (resource ?? "").replace(/\/+$/, "");
+  return [current, ...ownAddresses()].find((base) => r === mcpUrl(base) || r === base);
 }
 
 export async function issueCode(accountId: string, req: AuthorizeRequest, scopes: Scope[]): Promise<string> {
@@ -277,7 +284,7 @@ const revokeApp = (id: string) => db.connectedApp.deleteMany({ where: { id } });
 export async function exchange(base: string, form: URLSearchParams, authorization: string | null) {
   const client = await authenticateClient(form, authorization);
   const resource = form.get("resource");
-  if (resource && !resourceIsOurs(base, resource)) throw new OAuthError("invalid_target", `The only resource here is ${mcpUrl(base)}`);
+  if (resource && !addressOf(base, resource)) throw new OAuthError("invalid_target", `The only resource here is ${mcpUrl(base)}`);
 
   switch (form.get("grant_type")) {
     case "authorization_code": {

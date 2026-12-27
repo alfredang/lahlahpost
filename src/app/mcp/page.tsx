@@ -5,20 +5,22 @@ import { CodeBlock } from "@/components/CodeBlock";
 import { Footer } from "@/components/Footer";
 import { McpConnect } from "@/components/McpConnect";
 import { PublicHeader } from "@/components/PublicHeader";
+import { SITE_URL } from "@/lib/base-url";
 import { PROMPTS } from "@/lib/mcp-prompts";
 import { listTools } from "@/lib/mcp-tools";
 import { ALL_SCOPES } from "@/lib/oauth";
 
 export const metadata: Metadata = {
-  title: "Connect LahLah Post to Claude, ChatGPT, n8n and Muse",
+  title: "MCP server for posting videos and social posts",
   description:
-    "Let your AI app write the title, captions and hashtags, then post your video to YouTube, TikTok and Instagram Reels.",
+    "One MCP server for Claude, ChatGPT and any MCP app. Post videos to YouTube, TikTok and Instagram, and written posts to Facebook, LinkedIn and more.",
   alternates: { canonical: "/mcp" },
 };
 
 const H2 = "text-balance text-2xl font-bold tracking-tight text-slate-950 dark:text-white sm:text-3xl";
 const EXAMPLE: Record<string, string> = {
   post_video: "~/Movies/launch.mp4",
+  write_social_post: "our beginners' pottery class on 6 February, eight places",
   post_from_lahlah_video: "my open project",
   research_topic: "sourdough for beginners",
   study_channel: "@channelname",
@@ -27,19 +29,18 @@ const EXAMPLE: Record<string, string> = {
 };
 
 export default function McpPage() {
-  const baseUrl = (process.env.PUBLIC_BASE_URL || "https://lahlahpost.tertiaryinfotech.com").replace(/\/$/, "");
   return (
     <div className="flex min-h-screen flex-col bg-white dark:bg-slate-950">
       <PublicHeader />
       <main className="flex-1">
-        <section className="hero-sky">
+        <section className="hero-paper">
           <div className="mx-auto max-w-7xl px-4 py-8 lg:py-10">
             <h1 className="max-w-3xl text-balance text-4xl font-bold tracking-tight text-slate-950 dark:text-white sm:text-5xl">
-              Post your videos from the AI app you already use
+              Post from the AI app you already use
             </h1>
             <p className="mt-3 max-w-2xl text-lg text-slate-700 dark:text-slate-300">
-              Connect LahLah Post once. Then ask for a title, captions and hashtags, and have the video posted to
-              YouTube, TikTok and Instagram Reels.
+              Connect LahLah Post once. Then ask Claude, ChatGPT or any MCP app to post a video to YouTube, TikTok
+              and Instagram, or to write a post for Facebook and LinkedIn, picture included.
             </p>
           </div>
         </section>
@@ -47,7 +48,7 @@ export default function McpPage() {
         <section className="mx-auto grid max-w-7xl gap-8 px-4 py-8 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-12">
           <div className="min-w-0">
             <h2 className={`${H2} mb-4`}>Connect it</h2>
-            <McpConnect baseUrl={baseUrl} />
+            <McpConnect baseUrl={SITE_URL} />
           </div>
           <div>
             <h2 className={H2}>You stay in charge</h2>
@@ -64,7 +65,7 @@ export default function McpPage() {
             <h2 className={H2}>Things to ask</h2>
             <div className="mt-4 grid gap-x-10 gap-y-6 md:grid-cols-2">
               {PROMPTS.map((p) => (
-                <div key={p.name} className="min-w-0">
+                <div key={p.name} className="min-w-0 md:last:odd:col-span-2">
                   <h3 className="mb-2 font-semibold text-slate-900 dark:text-white">{p.title}</h3>
                   <CodeBlock title="Prompt" code={p.text(EXAMPLE[p.name])} wrap />
                 </div>

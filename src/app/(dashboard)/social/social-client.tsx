@@ -6,7 +6,7 @@ import { ChannelCard, Choices, ComposerHeader, NoProfile, PostResult, Profile, r
 import { PlatformIcon } from "@/components/PlatformIcon";
 import { photoToJpeg } from "@/lib/photo-fit";
 import { graphemeLength, PLATFORM_MAP } from "@/lib/platforms";
-import { SOCIAL_NETWORKS } from "@/lib/social-copy";
+import { MAIN_SOCIAL, SOCIAL_NETWORKS, SocialNetwork, socialMax } from "@/lib/social-copy";
 import type { StoredFile } from "@/lib/upload";
 import { composeCopy, PostStatus } from "@/lib/video-post";
 
@@ -28,6 +28,10 @@ export function SocialClient({ profiles, aiImages, isAdmin }: { profiles: Profil
   const [profileId, setProfileId] = useState(() => (profiles.find((p) => pickable(p).length > 0) ?? profiles[0])?.id ?? "");
   const profile = profiles.find((p) => p.id === profileId);
   const [selected, setSelected] = useState<string[]>(() => pickable(profile));
+
+  // The main three always show. Others join once they are connected.
+  const offered = SOCIAL_NETWORKS.filter((n) => (MAIN_SOCIAL as readonly string[]).includes(n) || readyIn(profile).has(n));
+  const more = SOCIAL_NETWORKS.filter((n) => !offered.includes(n)).map((n) => PLATFORM_MAP[n].name);
 
   const [brief, setBrief] = useState("");
   const [mode, setMode] = useState<ImageMode>("none");
@@ -85,13 +89,13 @@ export function SocialClient({ profiles, aiImages, isAdmin }: { profiles: Profil
     const d = await fetch("/api/internal/social-copy", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ topic: brief }),
+      body: JSON.stringify({ topic: brief, networks: offered }),
     }).then((r) => r.json()).catch(() => null);
     if (!d?.success) {
       setWriter({ busy: false, error: d?.error ?? "Couldn't write it. Try again." });
       return;
     }
-    // All three come back, so a channel turned on later already has its post.
+    // All of them come back, so a channel turned on later already has its post.
     setPosts(Object.fromEntries(Object.entries(d.copy as Record<string, { caption: string }>).map(([p, c]) => [p, c.caption])));
     setEditing(true);
     setWriter({ busy: false, note: d.note });
@@ -110,9 +114,9 @@ export function SocialClient({ profiles, aiImages, isAdmin }: { profiles: Profil
   const toggle = (p: string) => setSelected((s) => (s.includes(p) ? s.filter((x) => x !== p) : [...s, p]));
   const names = (list: string[]) => list.map((p) => PLATFORM_MAP[p].name).join(" and ");
   // Always in the same order, whichever was switched on first.
-  const chosen: string[] = SOCIAL_NETWORKS.filter((n) => selected.includes(n));
+  const chosen: SocialNetwork[] = SOCIAL_NETWORKS.filter((n) => selected.includes(n));
   const wordless = chosen.filter((p) => !posts[p]?.trim());
-  const tooLong = chosen.filter((p) => graphemeLength(posts[p] ?? "") > PLATFORM_MAP[p].bodyMax);
+  const tooLong = chosen.filter((p) => graphemeLength(posts[p] ?? "") > socialMax(p));
 
   // The first thing standing in the way, said next to the button.
   const blocker = !profile
@@ -220,10 +224,16 @@ export function SocialClient({ profiles, aiImages, isAdmin }: { profiles: Profil
             <section aria-labelledby="channels">
               <h2 id="channels" className="text-lg font-semibold text-slate-900 dark:text-white">Where should it go?</h2>
               <div className="mt-3 grid gap-3 sm:grid-cols-3">
-                {SOCIAL_NETWORKS.map((p) => (
+                {offered.map((p) => (
                   <ChannelCard key={p} platform={p} profile={profile} on={selected.includes(p)} onToggle={() => toggle(p)} />
                 ))}
               </div>
+              {more.length > 0 && (
+                <p className="mt-3 text-sm text-slate-700 dark:text-slate-300">
+                  You can also post to {new Intl.ListFormat("en-GB", { type: "conjunction" }).format(more)}.{" "}
+                  <Link href="/users" className={LINK}>Connect {more.length === 1 ? "it" : "them"} under Users</Link>
+                </p>
+              )}
             </section>
 
             <section aria-labelledby="image">
@@ -287,7 +297,7 @@ export function SocialClient({ profiles, aiImages, isAdmin }: { profiles: Profil
               </div>
               {writer.note && <p role="status" className="text-sm text-slate-700 dark:text-slate-300">{writer.note}</p>}
               {editing && chosen.map((p) => {
-                const max = PLATFORM_MAP[p].bodyMax;
+                const max = socialMax(p);
                 const length = graphemeLength(posts[p] ?? "");
                 return (
                   <div key={p} className="anim-reveal">
@@ -366,7 +376,7 @@ function Preview({ platforms, posts, image, working, handles }: {
           ))}
         </div>
       </div>
-      <div className="mt-3 overflow-hidden rounded-2xl border border-slate-200 bg-white pb-4 shadow-[0_24px_48px_-24px_rgba(20,50,120,0.35)] dark:border-white/10 dark:bg-slate-900">
+      <div className="mt-3 overflow-hidden rounded-2xl border border-slate-200 bg-white pb-4 shadow-[0_24px_48px_-24px_rgba(92,38,17,0.35)] dark:border-white/10 dark:bg-slate-900">
         <div className="flex items-center gap-3 p-4">
           <PlatformIcon platform={tab} size={30} />
           <div className="min-w-0">
@@ -374,7 +384,7 @@ function Preview({ platforms, posts, image, working, handles }: {
             <p className="text-xs text-slate-600 dark:text-slate-400">{PLATFORM_MAP[tab].name}</p>
           </div>
         </div>
-        {/* Instagram puts the picture first; the other two put the words first. */}
+        {/* Instagram puts the picture first; the others put the words first. */}
         {tab === "instagram" ? <>{frame}<div className={frame ? "pt-3" : ""}>{body}</div></> : <>{body}{frame && <div className="mt-3">{frame}</div>}</>}
       </div>
     </aside>

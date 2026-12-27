@@ -524,7 +524,7 @@ function Preview({
           ))}
         </div>
       </div>
-      <div className="mt-3 overflow-hidden rounded-3xl border border-slate-200 bg-white p-2 shadow-[0_24px_48px_-24px_rgba(20,50,120,0.35)] dark:border-white/10 dark:bg-slate-900">
+      <div className="mt-3 overflow-hidden rounded-3xl border border-slate-200 bg-white p-2 shadow-[0_24px_48px_-24px_rgba(92,38,17,0.35)] dark:border-white/10 dark:bg-slate-900">
         <div className={`relative overflow-hidden rounded-2xl bg-slate-900 transition-[aspect-ratio] duration-300 ${wide ? "aspect-video" : "aspect-[9/16]"}`}>
           {src ? (
             <video
