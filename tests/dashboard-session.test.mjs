@@ -30,7 +30,7 @@ section("all dashboard pages render (authed, 200)");
   const pages = [
     "analytics", "pipelines", "calendar", "calendar/queue", "upload", "users",
     "history", "comments", "api-keys", "profile", "profile/invoices", "team", "pricing",
-    "connected-apps", "docs",
+    "connected-apps", "docs", "video", "social",
   ];
   for (const p of pages) {
     const r = await req("GET", `/${p}`, { cookie });

@@ -17,7 +17,9 @@
 - **Auth** — Google OAuth + email magic-link/OTP (passwordless), like modern SaaS
 - **Admin instance settings** — an admin configures Google OAuth, Gmail service-account sending, and SMTP at `/settings` without a redeploy; secrets are encrypted at rest and write-only in the UI, and any value set in the environment wins and shows read-only
 - **Write it for me** — a title, description, captions, hashtags and emoji written for YouTube, TikTok and Instagram Reels by Claude, using the `ANTHROPIC_API_KEY` from the environment or `/settings`; without a key you get a plain draft from your own words, and it says so
-- **Video page** (`/video`) — one video to YouTube, Instagram, TikTok and more: drop the file, pick channels, publish, schedule or save a draft, with live per-network progress
+- **Video marketing** (`/video`) — one video to YouTube, Instagram, TikTok and more: drop the file, pick channels, publish, schedule or save a draft, with live per-network progress
+- **Social marketing** (`/social`) — say what the post is about; Claude writes a version each for Facebook, LinkedIn and Instagram, with no image, an AI image (OpenAI) or your own. Edit, preview, then publish, schedule or save a draft
+- **Theme** — light (default), dark or the device's own setting
 - **Remote MCP server** (`/api/mcp`) — Claude, ChatGPT, n8n, Muse, Codex, Cursor and other MCP apps write copy, look up YouTube, upload videos and post. Users sign in with OAuth and can withhold posting; an API key works too. Setup steps are on the public `/mcp` page
 - **iPhone and Android apps** — separate repos, using this server's `/api/internal` routes with the normal session
 - **WhatsApp chat mascot** on the public pages; the number and support email live in `src/lib/contact.ts` (change them if you self-host)

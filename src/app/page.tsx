@@ -39,6 +39,12 @@ const PER_CHANNEL = [
   },
 ];
 
+const SOCIAL_EXAMPLE = [
+  { id: "facebook", name: "Facebook", text: "Never touched clay before? Our weekend class for beginners starts on 6 February, and there are eight places. Who would you bring?" },
+  { id: "linkedin", name: "LinkedIn", text: "New to pottery? Our weekend class for beginners starts on 6 February. We've kept it to eight places. #pottery #weekendclass" },
+  { id: "instagram", name: "Instagram", text: "Your first bowl starts here 🏺 Beginners' class, 6 February, eight places. #potteryclass #beginnerpottery" },
+];
+
 const SDKS = [
   { name: "Python", dir: "python", does: "SocialPostClient for scripts and back ends" },
   { name: "Node.js", dir: "node", does: "No dependencies, Node 18 or later" },
@@ -51,6 +57,7 @@ const H2 = "text-balance text-3xl font-bold tracking-tight text-slate-950 dark:t
 export default async function LandingPage() {
   const signedIn = Boolean(await getSessionAccountId());
   const start = signedIn ? "/video" : "/login";
+  const write = signedIn ? "/social" : "/login?next=/social";
   const baseUrl = process.env.PUBLIC_BASE_URL?.replace(/\/$/, "") || "https://socialmediapost.tertiaryinfotech.com";
 
   return (
@@ -110,6 +117,34 @@ export default async function LandingPage() {
                   </p>
                 </div>
               ))}
+            </div>
+          </div>
+        </section>
+
+        <section id="social" className="scroll-mt-16 bg-brand-700 py-6 text-white lg:py-8">
+          <div className="rise mx-auto grid max-w-7xl items-center gap-6 px-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-10">
+            <div>
+              <h2 className="text-balance text-3xl font-bold tracking-tight sm:text-4xl">No video? Let AI write the post.</h2>
+              <p className="mt-3 text-lg text-brand-100">
+                Say what it&rsquo;s about in a sentence or two. You get a post each for Facebook, LinkedIn and
+                Instagram, with an AI image, your own image or none. Edit them, then publish or schedule.
+              </p>
+              <Link href={write} className="mt-5 inline-flex rounded-xl bg-white px-7 py-3.5 font-bold text-brand-800 transition duration-150 hover:bg-brand-100 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+                Write a social post
+              </Link>
+            </div>
+            <div aria-label="Example">
+              <p className="rounded-2xl rounded-bl-sm bg-brand-950 px-5 py-3.5">
+                <span className="font-semibold">You write: </span>weekend pottery class for beginners, starts 6 February, eight places
+              </p>
+              <ul className="mt-3 grid gap-3 sm:grid-cols-3">
+                {SOCIAL_EXAMPLE.map((e) => (
+                  <li key={e.id} className="rounded-2xl bg-white p-4 text-slate-800 transition duration-200 hover:-translate-y-1 dark:bg-slate-900 dark:text-slate-200">
+                    <p className="flex items-center gap-2 font-bold text-slate-950 dark:text-white"><PlatformIcon platform={e.id} size={18} /> {e.name}</p>
+                    <p className="mt-2 text-sm leading-relaxed">{e.text}</p>
+                  </li>
+                ))}
+              </ul>
             </div>
           </div>
         </section>

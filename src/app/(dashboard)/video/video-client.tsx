@@ -2,19 +2,13 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { ChannelCard, ComposerHeader, NoProfile, PostResult, Profile, readyIn, sendPost, SendRow, When, WhenPicker } from "@/components/composer";
 import { PlatformIcon } from "@/components/PlatformIcon";
-import { SchedulePicker } from "@/components/SchedulePicker";
 import { CONNECTABLE_PLATFORM_SET, graphemeLength, PLATFORM_MAP, platformsForType } from "@/lib/platforms";
 import { PRIVACY_LABELS, YOUTUBE_PRIVACY } from "@/lib/publish-options";
 import { composeCopy, PostStatus } from "@/lib/video-post";
 import type { StoredFile } from "@/lib/upload";
 import { EMPTY_TIKTOK, tiktokProblem, TikTokSettings, TikTokState } from "./tiktok-settings";
-
-interface Profile {
-  id: string;
-  name: string;
-  accounts: { platform: string; handle: string; status: string }[];
-}
 
 const MAIN = ["youtube", "instagram", "tiktok"];
 const OTHERS = platformsForType("video").map((p) => p.id).filter((p) => CONNECTABLE_PLATFORM_SET.has(p) && !MAIN.includes(p));
@@ -36,8 +30,6 @@ function clock(seconds: number) {
   const m = Math.floor((s % 3600) / 60);
   return `${h ? `${h}:${String(m).padStart(2, "0")}` : m}:${String(s % 60).padStart(2, "0")}`;
 }
-
-const readyIn = (p?: Profile) => new Set(p?.accounts.filter((a) => a.status === "connected").map((a) => a.platform));
 
 export function VideoClient({ profiles }: { profiles: Profile[] }) {
   // Open on a profile that can actually post.
@@ -62,7 +54,7 @@ export function VideoClient({ profiles }: { profiles: Profile[] }) {
   const [writer, setWriter] = useState<{ open: boolean; topic: string; busy: boolean; note?: string; error?: string }>(WRITER);
   const [ytPrivacy, setYtPrivacy] = useState<string>("public");
   const [tiktok, setTiktok] = useState<TikTokState>(EMPTY_TIKTOK);
-  const [when, setWhen] = useState<"now" | "schedule" | "draft">("now");
+  const [when, setWhen] = useState<When>("now");
   const [scheduledAt, setScheduledAt] = useState("");
 
   const [submitting, setSubmitting] = useState(false);
@@ -71,17 +63,6 @@ export function VideoClient({ profiles }: { profiles: Profile[] }) {
 
   useEffect(() => () => { if (src) URL.revokeObjectURL(src); }, [src]);
   useEffect(() => () => xhr.current?.abort(), []);
-
-  // Follow a publishing post until every network has answered.
-  const following = post?.status === "publishing" ? post.request_id : null;
-  useEffect(() => {
-    if (!following) return;
-    const t = setInterval(async () => {
-      const d = await fetch(`/api/internal/posts?requestId=${following}`).then((r) => r.json()).catch(() => null);
-      if (d?.success) setPost(d.post);
-    }, 2500);
-    return () => clearInterval(t);
-  }, [following]);
 
   function takeFile(file: File | undefined) {
     if (!file) return;
@@ -223,19 +204,10 @@ export function VideoClient({ profiles }: { profiles: Profile[] }) {
     form.set("background", "true");
     if (when === "schedule") form.set("scheduledAt", new Date(scheduledAt).toISOString());
     try {
-      const d = await fetch("/api/internal/posts", { method: "POST", body: form }).then((r) => r.json());
-      if (!d.success) throw new Error(d.error);
-      setPost({
-        request_id: d.requestId,
-        status: d.status,
-        title: copy.title,
-        scheduled_date: d.scheduledAt ?? null,
-        created_at: new Date().toISOString(),
-        results: Object.fromEntries(selected.map((p) => [p, { status: d.status }])),
-      });
+      setPost(await sendPost(form, copy.title, selected));
       window.scrollTo({ top: 0 });
     } catch (e) {
-      setError(e instanceof Error && e.message ? e.message : "Couldn't send the post. Try again.");
+      setError((e as Error).message);
     }
     setSubmitting(false);
   }
@@ -254,7 +226,16 @@ export function VideoClient({ profiles }: { profiles: Profile[] }) {
     setTiktok((s) => ({ ...EMPTY_TIKTOK, creator: s.creator }));
   }
 
-  if (post) return <Result post={post} src={src} onAnother={another} />;
+  if (post) {
+    return (
+      <PostResult
+        sent={post}
+        noun="video"
+        thumbnail={src && <video src={src} muted loop autoPlay playsInline className="hidden h-52 w-[117px] shrink-0 rounded-xl bg-slate-900 object-cover sm:block" />}
+        onAnother={another}
+      />
+    );
+  }
 
   const n = selected.length;
   const action =
@@ -262,26 +243,16 @@ export function VideoClient({ profiles }: { profiles: Profile[] }) {
 
   return (
     <div>
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight text-slate-900 dark:text-white">Post a video</h1>
-          <p className="mt-1 text-slate-600 dark:text-slate-400">Add it once. It goes to every channel you choose.</p>
-        </div>
-        {profiles.length > 1 && (
-          <div>
-            <label className="label" htmlFor="profile">Profile</label>
-            <select id="profile" className="input cursor-pointer" value={profileId} onChange={(e) => changeProfile(e.target.value)}>
-              {profiles.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-            </select>
-          </div>
-        )}
-      </div>
+      <ComposerHeader
+        title="Post a video"
+        intro="Add it once. It goes to every channel you choose."
+        profiles={profiles}
+        profileId={profileId}
+        onProfile={changeProfile}
+      />
 
       {!profile ? (
-        <div className="card mt-4 p-8">
-          <p className="text-slate-700 dark:text-slate-300">A profile holds your social accounts. Create one to start posting.</p>
-          <Link href="/users" className="btn-primary mt-4">Create a profile</Link>
-        </div>
+        <NoProfile />
       ) : (
         <div className="mt-4 grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_300px]">
           <div className="min-w-0 space-y-8">
@@ -340,49 +311,9 @@ export function VideoClient({ profiles }: { profiles: Profile[] }) {
             <section aria-labelledby="channels">
               <h2 id="channels" className="text-lg font-semibold text-slate-900 dark:text-white">Where should it go?</h2>
               <div className="mt-3 grid gap-3 sm:grid-cols-3">
-                {MAIN.map((p) => {
-                  const account = profile.accounts.find((a) => a.platform === p);
-                  if (account?.status !== "connected") {
-                    return (
-                      <a
-                        key={p}
-                        href={`/api/auth/${p}?profileId=${profile.id}`}
-                        className="flex items-center gap-3 rounded-2xl border border-dashed border-slate-300 px-4 py-4 transition-colors hover:border-brand-500 hover:bg-white dark:border-white/20 dark:hover:bg-white/5"
-                      >
-                        <PlatformIcon platform={p} size={26} className="opacity-60" />
-                        <span>
-                          <span className="block font-semibold text-slate-900 dark:text-white">{PLATFORM_MAP[p].name}</span>
-                          <span className="block text-sm font-medium text-brand-600 dark:text-brand-400">{account ? "Reconnect" : "Connect"}</span>
-                        </span>
-                      </a>
-                    );
-                  }
-                  const on = selected.includes(p);
-                  return (
-                    <button
-                      key={p}
-                      type="button"
-                      aria-pressed={on}
-                      onClick={() => toggle(p)}
-                      className={`relative flex cursor-pointer items-center gap-3 rounded-2xl border-2 px-4 py-4 text-left transition duration-150 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 ${
-                        on
-                          ? "border-brand-500 bg-white dark:bg-brand-500/10"
-                          : "border-slate-200 bg-white/60 hover:border-slate-300 dark:border-white/10 dark:bg-white/5"
-                      }`}
-                    >
-                      <PlatformIcon platform={p} size={26} />
-                      <span className="min-w-0 pr-5">
-                        <span className="block font-semibold text-slate-900 dark:text-white">{PLATFORM_MAP[p].name}</span>
-                        <span className="block truncate text-sm text-slate-600 dark:text-slate-400">{account.handle}</span>
-                      </span>
-                      {on && (
-                        <span className="anim-pop absolute right-3 top-3 flex h-5 w-5 items-center justify-center rounded-full bg-brand-600 text-white">
-                          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="m5 12 5 5L20 7" /></svg>
-                        </span>
-                      )}
-                    </button>
-                  );
-                })}
+                {MAIN.map((p) => (
+                  <ChannelCard key={p} platform={p} profile={profile} on={selected.includes(p)} onToggle={() => toggle(p)} />
+                ))}
               </div>
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 {OTHERS.filter((p) => ready.has(p)).map((p) => {
@@ -538,37 +469,8 @@ export function VideoClient({ profiles }: { profiles: Profile[] }) {
               </section>
             )}
 
-            {/* When */}
-            <section aria-labelledby="when">
-              <h2 id="when" className="text-lg font-semibold text-slate-900 dark:text-white">When?</h2>
-              <div className="mt-3 flex flex-wrap items-center gap-3">
-                <div role="radiogroup" aria-labelledby="when" className="inline-flex rounded-xl border border-slate-200 bg-white p-1 dark:border-white/10 dark:bg-white/5">
-                  {([["now", "Now"], ["schedule", "Schedule"], ["draft", "Save as draft"]] as const).map(([v, label]) => (
-                    <button
-                      key={v}
-                      type="button"
-                      role="radio"
-                      aria-checked={when === v}
-                      onClick={() => setWhen(v)}
-                      className={`cursor-pointer rounded-lg px-4 py-1.5 text-sm font-semibold transition-colors ${
-                        when === v ? "bg-slate-900 text-white dark:bg-white dark:text-slate-950" : "text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
-                      }`}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-                {when === "schedule" && <div className="anim-reveal"><SchedulePicker value={scheduledAt} onChange={setScheduledAt} /></div>}
-              </div>
-            </section>
-
-            {error && <p role="alert" className="text-sm text-red-700 dark:text-red-400">{error}</p>}
-            <div className="flex flex-wrap items-center gap-4 border-t border-slate-200 pt-6 dark:border-white/10">
-              <button type="button" className="btn-primary px-7 py-3 text-base" disabled={Boolean(blocker) || submitting} onClick={submit}>
-                {submitting ? "Sending…" : action}
-              </button>
-              {blocker && <span className="text-sm text-slate-600 dark:text-slate-400">{blocker}</span>}
-            </div>
+            <WhenPicker when={when} onWhen={setWhen} at={scheduledAt} onAt={setScheduledAt} />
+            <SendRow action={action} blocker={blocker} error={error} busy={submitting} onSend={submit} />
           </div>
 
           <Preview
@@ -658,68 +560,5 @@ function Preview({
         )}
       </div>
     </aside>
-  );
-}
-
-// ── After sending ────────────────────────────────────────────────────────────
-
-function Result({ post, src, onAnother }: { post: PostStatus; src: string | null; onAnother: () => void }) {
-  const entries = Object.entries(post.results);
-  const live = entries.filter(([, r]) => r.status === "published").length;
-  const heading =
-    post.status === "scheduled" ? "Scheduled"
-    : post.status === "draft" ? "Draft saved"
-    : post.status === "publishing" ? "Publishing your video"
-    : post.status === "published" ? "Your video is posted"
-    : post.status === "partial" ? `Posted to ${live} of ${entries.length} channels`
-    : "Your video wasn't posted";
-  const detail =
-    post.status === "scheduled" && post.scheduled_date
-      ? `It goes out on ${new Date(post.scheduled_date).toLocaleString(undefined, { dateStyle: "full", timeStyle: "short" })}.`
-    : post.status === "draft" ? "Press Publish next to it in History when you're ready."
-    : post.status === "publishing" ? "Each network takes a minute or two to process it. You can leave this page; posting carries on."
-    : post.status === "published" ? "Open each link to check how it looks."
-    : "See the reason beside each channel. You can retry the ones that failed from History.";
-
-  return (
-    <div className="mx-auto max-w-2xl">
-      <h1 className="text-3xl font-bold tracking-tight text-slate-900 dark:text-white" aria-live="polite">{heading}</h1>
-      <p className="mt-1 text-slate-600 dark:text-slate-400">{detail}</p>
-      <div className="card mt-4 flex gap-5 p-5">
-        {src && <video src={src} muted loop autoPlay playsInline className="hidden h-52 w-[117px] shrink-0 rounded-xl bg-slate-900 object-cover sm:block" />}
-        <ul className="min-w-0 flex-1 divide-y divide-slate-100 dark:divide-white/10">
-          {entries.map(([p, r]) => (
-            <li key={p} className="flex items-start gap-3 py-3.5">
-              <PlatformIcon platform={p} size={24} className="mt-0.5 shrink-0" />
-              <div className="min-w-0 flex-1">
-                <p className="font-semibold text-slate-900 dark:text-white">{PLATFORM_MAP[p]?.name ?? p}</p>
-                {r.status === "publishing" || r.status === "pending" ? (
-                  <span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-slate-100 dark:bg-white/10">
-                    <span className="anim-sweep block h-full w-2/5 rounded-full bg-brand-500" />
-                  </span>
-                ) : r.error ? (
-                  <p className="break-words text-sm text-red-700 dark:text-red-400">{r.error}</p>
-                ) : r.url ? (
-                  <a href={r.url} target="_blank" rel="noopener" className="text-sm font-medium text-brand-600 underline dark:text-brand-400">Open on {PLATFORM_MAP[p]?.name}</a>
-                ) : null}
-              </div>
-              {(r.status === "published" || r.status === "failed") && (
-                <span className={`anim-pop shrink-0 text-sm font-semibold ${
-                  r.status === "published" ? "text-green-700 dark:text-green-400" : "text-red-700 dark:text-red-400"
-                }`}>
-                  {r.status === "published" ? "Posted" : "Failed"}
-                </span>
-              )}
-            </li>
-          ))}
-        </ul>
-      </div>
-      <div className="mt-6 flex flex-wrap gap-3">
-        <button type="button" className="btn-primary" onClick={onAnother}>Post another video</button>
-        <Link href={post.status === "scheduled" ? "/calendar" : "/history"} className="btn-secondary">
-          {post.status === "scheduled" ? "See calendar" : "See history"}
-        </Link>
-      </div>
-    </div>
   );
 }

@@ -36,6 +36,16 @@ export interface FacebookMeta {
   pages: { id: string; name: string; access_token: string }[];
 }
 
+/** The Pages a parked connection can choose from: names only, never the tokens beside them. */
+export function pageOptions(meta: string | null): { id: string; name: string }[] {
+  try {
+    const { pages } = JSON.parse(meta ?? "{}") as Partial<FacebookMeta>;
+    return (pages ?? []).map((p) => ({ id: p.id, name: p.name }));
+  } catch {
+    return [];
+  }
+}
+
 export function facebookConfigured(): boolean {
   return Boolean(process.env.FACEBOOK_CLIENT_ID && process.env.FACEBOOK_CLIENT_SECRET);
 }

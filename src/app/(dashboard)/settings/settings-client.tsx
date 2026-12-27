@@ -230,10 +230,11 @@ export function SettingsClient({
 
       <section id="ai" className="card space-y-4 p-5">
         <div>
-          <h2 className="font-bold text-slate-900 dark:text-white">AI writing</h2>
+          <h2 className="font-bold text-slate-900 dark:text-white">AI writing and images</h2>
           <p className="text-sm text-slate-600 dark:text-slate-400">
-            Lets Claude write titles, captions and hashtags for each network. What people type about
-            their video is sent to Anthropic. Each account can use it 50 times a day.
+            Claude writes titles, captions and posts: 50 a day for each account. OpenAI makes pictures
+            for Social marketing: 20 a day for each account. What people type is sent to the company
+            that runs the model.
           </p>
         </div>
         {groups.ai.map(field)}

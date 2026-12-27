@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Space_Grotesk, JetBrains_Mono } from "next/font/google";
+import { THEME_SCRIPT } from "@/lib/theme";
 import "./globals.css";
 
 const grotesk = Space_Grotesk({
@@ -42,10 +43,6 @@ export const metadata: Metadata = {
   },
 };
 
-// Light by default; dark only when the visitor picked it with the toggle. The key
-// is versioned so choices saved while dark was the default don't carry over.
-const themeScript = `(function(){try{var t=localStorage.getItem("sp-theme-v2");if(t==="dark"){document.documentElement.classList.add("dark")}}catch(e){}})();`;
-
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -54,7 +51,7 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
       <body className={`${grotesk.variable} ${jbmono.variable} antialiased min-h-screen flex flex-col`}>
         {children}

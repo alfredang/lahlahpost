@@ -62,7 +62,8 @@ function prompt(r: CopyRequest): string {
   );
 }
 
-async function askClaude(apiKey: string, r: CopyRequest): Promise<{ titles: string[]; copy: Required<CopySet> }> {
+/** Asks Claude for one JSON object in the given shape. */
+export async function askForJson<T>(apiKey: string, system: string, schema: Record<string, unknown>, content: string): Promise<T> {
   const client = new Anthropic({ apiKey, timeout: 60_000, maxRetries: 1 });
   const res = await client.beta.messages.create({
     model: MODEL,
@@ -70,13 +71,27 @@ async function askClaude(apiKey: string, r: CopyRequest): Promise<{ titles: stri
     // If a safety check declines the request, the API retries on another model.
     betas: ["server-side-fallback-2026-07-01"],
     fallbacks: "default",
-    output_config: { effort: "low", format: { type: "json_schema", schema: SCHEMA } },
-    system: SYSTEM,
-    messages: [{ role: "user", content: prompt(r) }],
+    output_config: { effort: "low", format: { type: "json_schema", schema } },
+    system,
+    messages: [{ role: "user", content }],
   });
   if (res.stop_reason !== "end_turn") throw new Error(`Claude stopped early: ${res.stop_reason}`);
-  const out = JSON.parse(res.content.map((b) => (b.type === "text" ? b.text : "")).join(""));
-  const titles = (out.title_options as string[]).map((t) => t.trim()).filter(Boolean);
+  return JSON.parse(res.content.map((b) => (b.type === "text" ? b.text : "")).join(""));
+}
+
+/** The key to write with, or the reason to hand back a plain draft. Counts one use. */
+export async function aiKey(accountId: string): Promise<{ apiKey?: string; note?: string }> {
+  const apiKey = await getSetting("ANTHROPIC_API_KEY");
+  if (!apiKey) return { note: "AI writing isn't set up on this server, so this is a plain draft made from your own words." };
+  if (!takeDaily("copy", accountId, DAILY_LIMIT)) return { note: `You've used today's ${DAILY_LIMIT} AI captions, so this is a plain draft.` };
+  return { apiKey };
+}
+
+async function askClaude(apiKey: string, r: CopyRequest): Promise<{ titles: string[]; copy: Required<CopySet> }> {
+  const out = await askForJson<{ title_options: string[]; youtube_description: string; tiktok_caption: string; instagram_caption: string }>(
+    apiKey, SYSTEM, SCHEMA, prompt(r)
+  );
+  const titles = out.title_options.map((t) => t.trim()).filter(Boolean);
   if (titles.length === 0) throw new Error("Claude returned no title");
   return {
     titles,
@@ -90,16 +105,14 @@ async function askClaude(apiKey: string, r: CopyRequest): Promise<{ titles: stri
 
 export async function writeCopy(accountId: string, r: CopyRequest): Promise<WrittenCopy> {
   const networks = r.networks?.length ? r.networks : [...COPY_NETWORKS];
-  const apiKey = await getSetting("ANTHROPIC_API_KEY");
+  const { apiKey, note: unavailable } = await aiKey(accountId);
 
   let written_by: WrittenCopy["written_by"] = "template";
-  let note: string | undefined;
+  let note = unavailable;
   let titles: string[] = [];
   let all: Required<CopySet> | null = null;
 
-  if (!apiKey) note = "AI writing isn't set up on this server, so this is a plain draft made from your own words.";
-  else if (!takeDaily("copy", accountId, DAILY_LIMIT)) note = `You've used today's ${DAILY_LIMIT} AI captions, so this is a plain draft.`;
-  else {
+  if (apiKey) {
     try {
       const ai = await askClaude(apiKey, r);
       written_by = "ai";

@@ -1,11 +1,14 @@
-// Where to go after signing in. Only the OAuth consent page is ever accepted, so
-// the parameter can't be used to bounce someone to another site or page.
+// Where to go after signing in. Only the OAuth consent page and the pages named
+// here are accepted, so the parameter can't bounce someone to another site.
 
 export const HOME = "/video";
+const PAGES = ["/social"];
 export const NEXT_COOKIE = "sp_next";
 
 export function safeNext(raw: unknown): string | null {
-  return typeof raw === "string" && raw.startsWith("/oauth/authorize?") && raw.length < 4000 ? raw : null;
+  if (typeof raw !== "string") return null;
+  if (PAGES.includes(raw)) return raw;
+  return raw.startsWith("/oauth/authorize?") && raw.length < 4000 ? raw : null;
 }
 
 /** For sign-in methods that leave the site and come back (Google, the magic link). */

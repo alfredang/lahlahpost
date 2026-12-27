@@ -8,6 +8,7 @@ export const metadata = { title: "Page not found", robots: { index: false, follo
 
 const WAYS = [
   { href: "/video", title: "Post a video", body: "To YouTube, Instagram, TikTok and more" },
+  { href: "/social", title: "Write a social post", body: "AI writes it for Facebook, LinkedIn and Instagram" },
   { href: "/#agents", title: "Connect Claude or Codex", body: "Copy one command and ask it to post" },
   { href: "/#pricing", title: "See the plans", body: "Free to start, no card needed" },
 ];

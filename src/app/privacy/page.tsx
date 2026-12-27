@@ -83,10 +83,11 @@ export default function PrivacyPage() {
           <a href="https://myaccount.google.com/connections" className="text-brand-600 dark:text-brand-400 underline transition-colors hover:text-brand-700 dark:hover:text-brand-300" target="_blank" rel="noopener">Google account settings</a>.
         </p>
         <p>
-          <strong className="text-slate-800 dark:text-slate-300">AI writing.</strong> When you ask
-          LahLah Post to write a title or caption, the description you typed is sent to Anthropic,
-          which runs the AI model. Your video file, email address and social account tokens are not
-          sent.
+          <strong className="text-slate-800 dark:text-slate-300">AI writing and images.</strong> When you ask
+          LahLah Post to write a title, caption or post, the description you typed is sent to
+          Anthropic, which runs the AI model. When you ask for an AI image, its description is sent
+          to OpenAI, with a code that stands for your account but doesn&rsquo;t identify you. Your
+          files, email address and social account tokens are not sent to either.
         </p>
         <p>
           <strong className="text-slate-800 dark:text-slate-300">AI apps you connect.</strong> If you
@@ -99,7 +100,7 @@ export default function PrivacyPage() {
       <LegalSection heading="5. Cookies">
         <p>
           We use only essential cookies: a session cookie to keep you signed in and a preference for
-          your light/dark theme. We do not use tracking or advertising cookies.
+          your light, dark or system theme. We do not use tracking or advertising cookies.
         </p>
       </LegalSection>
 

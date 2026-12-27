@@ -4,7 +4,8 @@ import { ThemeToggle } from "@/components/ThemeToggle";
 import { getSessionAccountId } from "@/lib/session";
 
 const LINKS = [
-  { href: "/#channels", label: "Channels" },
+  { href: "/#channels", label: "Video" },
+  { href: "/#social", label: "Social posts" },
   { href: "/mcp", label: "AI apps" },
   { href: "/#api", label: "API" },
   { href: "/#pricing", label: "Pricing" },

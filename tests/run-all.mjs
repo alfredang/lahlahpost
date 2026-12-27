@@ -29,6 +29,8 @@ const FILES = [
   "dashboard-session.test.mjs",
   "webhook.test.mjs",
   "sdk.test.mjs",
+  "social.test.mjs",
+  "social-copy.test.mts",
   "composer-preview.test.mts",
   "platform-adapters.test.mts",
   "media-limits.test.mts",

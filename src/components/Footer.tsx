@@ -7,7 +7,8 @@ const COLUMNS = [
   {
     title: "Post",
     links: [
-      { href: "/video", label: "Post a video" },
+      { href: "/video", label: "Video marketing" },
+      { href: "/social", label: "Social marketing" },
       { href: "/#channels", label: "Channels" },
       { href: "/#pricing", label: "Pricing" },
     ],
@@ -43,7 +44,7 @@ export function Footer() {
             LahLah <span className="text-brand-600 dark:text-brand-400">Post</span>
           </p>
           <p className="mt-1 max-w-xs text-slate-600 dark:text-slate-400">
-            One video, posted to every channel you choose. From your browser, your AI app or the API.
+            Videos and AI-written posts, sent to every channel you choose. From your browser, your AI app or the API.
           </p>
         </div>
         {COLUMNS.map((col) => (

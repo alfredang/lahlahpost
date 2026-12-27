@@ -85,6 +85,8 @@ export const SETTING_SPECS: SettingSpec[] = [
   // Writes titles, captions and hashtags (lib/copywriter.ts). Without it people
   // get a plain draft made from their own words.
   { key: "ANTHROPIC_API_KEY", label: "Anthropic API key", group: "ai", secret: true, placeholder: "sk-ant-…", hint: "From platform.claude.com. Usage is billed to that account." },
+  // Makes the pictures on the Social marketing page (lib/image-maker.ts).
+  { key: "OPENAI_API_KEY", label: "OpenAI API key (for images)", group: "ai", secret: true, placeholder: "sk-…", hint: "From platform.openai.com. The organisation must be verified there to make images. Usage is billed to that account." },
 ];
 
 const SPEC_BY_KEY = new Map(SETTING_SPECS.map((s) => [s.key, s]));

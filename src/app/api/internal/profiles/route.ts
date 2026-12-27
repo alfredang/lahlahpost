@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
+import { pageOptions } from "@/lib/facebook";
 import { requireSession } from "@/lib/internal-auth";
 import { getPlan } from "@/lib/plans";
 
@@ -13,7 +14,7 @@ export async function GET() {
       email: true,
       profiles: {
         orderBy: { createdAt: "asc" },
-        select: { id: true, name: true, socialAccounts: { select: { id: true, platform: true, handle: true, status: true } } },
+        select: { id: true, name: true, socialAccounts: { select: { id: true, platform: true, handle: true, status: true, meta: true } } },
       },
     },
   });
@@ -22,7 +23,15 @@ export async function GET() {
   return NextResponse.json({
     success: true,
     email: account.email,
-    profiles: account.profiles.map((p) => ({ id: p.id, name: p.name, accounts: p.socialAccounts })),
+    profiles: account.profiles.map((p) => ({
+      id: p.id,
+      name: p.name,
+      // meta holds tokens: only the names of the Pages to choose from may leave.
+      accounts: p.socialAccounts.map(({ meta, ...a }) => ({
+        ...a,
+        ...(a.status === "pending_page" ? { pages: pageOptions(meta) } : {}),
+      })),
+    })),
   });
 }
 

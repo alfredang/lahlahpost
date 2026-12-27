@@ -93,7 +93,7 @@ function LoginForm() {
       <div className="mx-auto grid w-full max-w-5xl overflow-hidden rounded-2xl border border-brand-200 bg-white shadow-[0_24px_60px_-30px_rgba(20,50,120,0.5)] dark:border-white/10 dark:bg-slate-900 lg:grid-cols-2">
         <div className="flex items-center gap-5 bg-brand-950 p-5 text-white sm:p-7 lg:flex-col lg:items-start lg:justify-between">
           <div>
-            <h1 className="text-balance text-2xl font-bold tracking-tight sm:text-4xl">Your next video is a few clicks away</h1>
+            <h1 className="text-balance text-2xl font-bold tracking-tight sm:text-4xl">Your next post is a few clicks away</h1>
             <ul className="mt-4 hidden space-y-2.5 text-brand-100 sm:block">
               <li>Post one file to YouTube, Instagram and TikTok</li>
               <li>Schedule it, or save a draft for later</li>
@@ -105,7 +105,7 @@ function LoginForm() {
         </div>
 
         <div className="flex flex-col justify-center p-5 sm:p-7">
-        <h2 className="text-2xl font-bold text-slate-900 dark:text-white">{next ? "Sign in to connect your app" : "Sign in or start free"}</h2>
+        <h2 className="text-2xl font-bold text-slate-900 dark:text-white">{next?.startsWith("/oauth/") ? "Sign in to connect your app" : "Sign in or start free"}</h2>
 
         {error && (
           <p className="mt-4 rounded-lg bg-red-50 dark:bg-red-950 border border-red-200 dark:border-red-800 px-3 py-2 text-sm text-red-700 dark:text-red-300">

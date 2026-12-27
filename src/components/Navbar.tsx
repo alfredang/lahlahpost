@@ -7,8 +7,10 @@ import { useEffect, useRef, useState } from "react";
 import { Logo, LogoMark } from "./Logo";
 import { ThemeToggle } from "./ThemeToggle";
 
+// The first two are the modes; everything below them serves both.
 const NAV = [
-  { href: "/video", label: "Post video", icon: "M15 10l4.55-2.28A1 1 0 0 1 21 8.62v6.76a1 1 0 0 1-1.45.9L15 14M5 6h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Z" },
+  { href: "/video", label: "Video marketing", icon: "M15 10l4.55-2.28A1 1 0 0 1 21 8.62v6.76a1 1 0 0 1-1.45.9L15 14M5 6h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Z" },
+  { href: "/social", label: "Social marketing", icon: "M3 11l15-6v14L3 13v-2ZM7 14.5V19a1 1 0 0 0 1 1h2a1 1 0 0 0 1-1v-3M21 10v4" },
   { href: "/users", label: "Users", icon: "M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" },
   { href: "/upload", label: "Upload", icon: "M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8M16 6l-4-4-4 4M12 2v13" },
   { href: "/pipelines", label: "Pipelines", icon: "M22 12h-4l-3 9L9 3l-3 9H2" },
@@ -46,14 +48,16 @@ interface Notification {
 function NavLinks({ pathname, onNavigate }: { pathname: string; onNavigate?: () => void }) {
   return (
     <nav className="flex-1 space-y-0.5 px-3" aria-label="Main">
-      {NAV.map((item) => {
+      {NAV.map((item, i) => {
         const active = pathname.startsWith(item.href);
         return (
           <Link
             key={item.href}
             href={item.href}
             onClick={onNavigate}
-            className={`group relative flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition-colors ${
+            className={`group relative flex items-center gap-3 rounded-xl px-3 text-sm transition-colors ${
+              i < 2 ? "py-2.5 font-semibold" : "py-2 font-medium"
+            } ${i === 1 ? "mb-3" : ""} ${
               active
                 ? "bg-brand-500/10 text-brand-600 dark:text-brand-400"
                 : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-white/5 hover:text-slate-900 dark:hover:text-slate-100"
@@ -153,7 +157,7 @@ export function Navbar({ email, plan, isAdmin = false }: { email: string; plan: 
             </div>
           )}
         </div>
-        <ThemeToggle />
+        <ThemeToggle up />
       </div>
 
       <div className="relative" ref={menuRef}>
