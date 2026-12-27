@@ -92,6 +92,23 @@ async function resolveInitiator(
   return { kind: "session", accountId, profileId: profile.id };
 }
 
+// The site answers on more than one address, but providers always send people
+// back to the main one. Cookies set on another address (the way back to the
+// app, TikTok's PKCE verifier) would be missing there, so a connect link opened
+// elsewhere moves to the main address first. The link's token carries the
+// sign-in; a signed-in owner's session can't move, so those are left alone.
+// `moved` stops a loop if a proxy hides the real host.
+function moveToMainAddress(req: NextRequest, base: string): URL | null {
+  const params = req.nextUrl.searchParams;
+  if (!params.has("connect_token") || params.has("moved")) return null;
+  const main = new URL(base);
+  const host = req.headers.get("host");
+  if (!host || host === main.host) return null;
+  const to = new URL(req.nextUrl.pathname + req.nextUrl.search, main);
+  to.searchParams.set("moved", "1");
+  return to;
+}
+
 // Start-route logic: caller + profile checks, then the real OAuth redirect.
 export async function startConnect(
   req: NextRequest,
@@ -108,6 +125,8 @@ export async function startConnect(
   // Browser-facing redirects must use the public base URL — behind a tunnel or
   // proxy, req.url resolves to the internal address (localhost:3000).
   const base = appBaseUrl(req.nextUrl.origin);
+  const main = moveToMainAddress(req, base);
+  if (main) return NextResponse.redirect(main);
   // Client credentials may live in the database (/settings) rather than env.
   await applySettingsToEnv();
 
