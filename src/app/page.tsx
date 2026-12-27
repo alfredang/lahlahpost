@@ -58,7 +58,7 @@ export default async function LandingPage() {
   const signedIn = Boolean(await getSessionAccountId());
   const start = signedIn ? "/video" : "/login";
   const write = signedIn ? "/social" : "/login?next=/social";
-  const baseUrl = process.env.PUBLIC_BASE_URL?.replace(/\/$/, "") || "https://socialmediapost.tertiaryinfotech.com";
+  const baseUrl = process.env.PUBLIC_BASE_URL?.replace(/\/$/, "") || "https://lahlahpost.tertiaryinfotech.com";
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -186,7 +186,7 @@ export default async function LandingPage() {
               <ul className="mt-3 divide-y divide-brand-200 border-y border-brand-200 dark:divide-white/10 dark:border-white/10">
                 {SDKS.map((s) => (
                   <li key={s.dir}>
-                    <a href={`https://github.com/alfredang/socialmediapost/tree/main/sdks/${s.dir}`} target="_blank" rel="noopener noreferrer" className="group grid grid-cols-[90px_minmax(0,1fr)] gap-x-4 py-2.5 transition hover:translate-x-1">
+                    <a href={`https://github.com/alfredang/lahlahpost/tree/main/sdks/${s.dir}`} target="_blank" rel="noopener noreferrer" className="group grid grid-cols-[90px_minmax(0,1fr)] gap-x-4 py-2.5 transition hover:translate-x-1">
                       <span className="font-bold text-slate-950 group-hover:text-brand-600 dark:text-white dark:group-hover:text-brand-400">{s.name}</span>
                       <span className="text-slate-700 dark:text-slate-300">{s.does}</span>
                     </a>

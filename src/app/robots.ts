@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
 
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://socialmediapost.tertiaryinfotech.com";
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://lahlahpost.tertiaryinfotech.com";
 
 // /login and /register stay crawlable on purpose: they carry `noindex`, and
 // Google can only honour that if it is allowed to fetch the page. Blocking

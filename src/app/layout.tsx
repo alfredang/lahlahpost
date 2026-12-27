@@ -17,7 +17,7 @@ const jbmono = JetBrains_Mono({
 
 // Production origin. Used for absolute canonical / OG URLs; the env var lets a
 // staging build point elsewhere.
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://socialmediapost.tertiaryinfotech.com";
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://lahlahpost.tertiaryinfotech.com";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),

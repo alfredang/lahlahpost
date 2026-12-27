@@ -18,7 +18,7 @@ const COLUMNS = [
     links: [
       { href: "/mcp", label: "AI apps" },
       { href: "/#api", label: "API" },
-      { href: "https://github.com/alfredang/socialmediapost/tree/main/sdks", label: "SDKs on GitHub" },
+      { href: "https://github.com/alfredang/lahlahpost/tree/main/sdks", label: "SDKs on GitHub" },
     ],
   },
 ];

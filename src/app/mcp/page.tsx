@@ -27,7 +27,7 @@ const EXAMPLE: Record<string, string> = {
 };
 
 export default function McpPage() {
-  const baseUrl = (process.env.PUBLIC_BASE_URL || "https://socialmediapost.tertiaryinfotech.com").replace(/\/$/, "");
+  const baseUrl = (process.env.PUBLIC_BASE_URL || "https://lahlahpost.tertiaryinfotech.com").replace(/\/$/, "");
   return (
     <div className="flex min-h-screen flex-col bg-white dark:bg-slate-950">
       <PublicHeader />

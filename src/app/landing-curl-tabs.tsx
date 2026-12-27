@@ -15,7 +15,7 @@ const TABS: { key: string; label: string; code: string }[] = [
   -F 'platform[]=tiktok' \\
   -F 'platform[]=instagram' \\
   -F 'platform[]=youtube' \\
-  -X POST https://socialmediapost.tertiaryinfotech.com/api/upload`,
+  -X POST https://lahlahpost.tertiaryinfotech.com/api/upload`,
   },
   {
     key: "photos",
@@ -28,7 +28,7 @@ const TABS: { key: string; label: string; code: string }[] = [
   -F 'platform[]=instagram' \\
   -F 'title="My Awesome Photo Album 📸"' \\
   -F 'description="Check out these cool photos!"' \\
-  -X POST https://socialmediapost.tertiaryinfotech.com/api/upload_photos`,
+  -X POST https://lahlahpost.tertiaryinfotech.com/api/upload_photos`,
   },
   {
     key: "text",
@@ -39,7 +39,7 @@ const TABS: { key: string; label: string; code: string }[] = [
   -F 'platform[]=linkedin' \\
   -F 'title="This is my amazing post! 🎉"' \\
   -F 'caption="Optional: a caption for stats & tracking."' \\
-  -X POST https://socialmediapost.tertiaryinfotech.com/api/upload_text`,
+  -X POST https://lahlahpost.tertiaryinfotech.com/api/upload_text`,
   },
 ];
 

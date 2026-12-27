@@ -77,7 +77,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "https://socialmediapost.tertiaryinfotech.com/api/upload_text",
+        "url": "https://lahlahpost.tertiaryinfotech.com/api/upload_text",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
