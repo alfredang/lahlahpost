@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { authenticateApiKey } from "@/lib/apikey";
-import { nextAvailableSlot } from "@/lib/queue";
+import { intoNextSlot } from "@/lib/schedule";
 
 // POST /api/uploadposts/add_to_queue — { request_id } (a draft/scheduled post) → auto-schedule to next slot
 export async function POST(req: NextRequest) {
@@ -16,11 +16,16 @@ export async function POST(req: NextRequest) {
     where: { requestId: body.request_id, profile: { accountId: auth.accountId } },
   });
   if (!post) return NextResponse.json({ success: false, error: "Post not found" }, { status: 404 });
-  if (!["draft", "scheduled", "queued"].includes(post.status)) {
-    return NextResponse.json({ success: false, error: `Post is already ${post.status}` }, { status: 409 });
+  // Conditional, so a post the scheduler has just taken isn't lined up again.
+  const slot = await intoNextSlot(post.profileId, async (at) => {
+    const { count } = await db.post.updateMany({
+      where: { id: post.id, status: { in: ["draft", "scheduled", "queued"] } },
+      data: { status: "scheduled", scheduledAt: at },
+    });
+    return count === 1 ? at : null;
+  });
+  if (!slot) {
+    return NextResponse.json({ success: false, error: "Post is already published or publishing" }, { status: 409 });
   }
-
-  const slot = await nextAvailableSlot(post.profileId);
-  await db.post.update({ where: { id: post.id }, data: { status: "scheduled", scheduledAt: slot } });
   return NextResponse.json({ success: true, request_id: post.requestId, scheduled_date: slot.toISOString() });
 }

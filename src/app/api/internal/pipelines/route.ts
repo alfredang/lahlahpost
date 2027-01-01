@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { requireSession } from "@/lib/internal-auth";
-import { createPost, publishPost, pipelineItemContent } from "@/lib/publish";
+import { publishPipelineItem } from "@/lib/publish";
 import { PostType, PLATFORM_MAP } from "@/lib/platforms";
 import { sanitizeStoredMedia } from "@/lib/upload";
 
@@ -139,22 +139,8 @@ export async function PATCH(req: NextRequest) {
   if (body.action === "run-now") {
     const item = pipeline.items[0];
     if (!item) return NextResponse.json({ success: false, error: "No pending items in this pipeline" }, { status: 409 });
-    const { post } = await createPost({
-      profileId: pipeline.profileId,
-      type: item.type as PostType,
-      title: item.title,
-      description: item.description,
-      platforms: JSON.parse(pipeline.platforms),
-      media: JSON.parse(item.mediaFiles),
-      perPlatform: pipelineItemContent(item),
-      source: "pipeline",
-    });
-    const result = await publishPost(post.id);
-    await db.pipelineItem.update({
-      where: { id: item.id },
-      data: { status: "published", publishedAt: new Date() },
-    });
-    await db.pipeline.update({ where: { id: pipeline.id }, data: { lastRunAt: new Date() } });
+    const result = await publishPipelineItem(pipeline, item);
+    if (!result) return NextResponse.json({ success: false, error: "That item is already being published" }, { status: 409 });
     return NextResponse.json({ success: true, ...result });
   }
 

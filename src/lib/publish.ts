@@ -11,6 +11,7 @@ import { REAL_PUBLISHERS, publicMediaUrl } from "./publishers";
 import { ensureFreshToken } from "./token-refresh";
 import { TokenExpiredError } from "./oauth-errors";
 import { parseOptions, PublishOptions } from "./publish-options";
+import { claimPost } from "./schedule";
 
 // A platform-specific content override: its own type + media, replacing the
 // post's base type/media for that one platform.
@@ -41,7 +42,7 @@ export interface CreatePostInput {
 
 // A stored pipeline item → the per-platform content map createPost expects.
 // Its `perPlatform` JSON was sanitized when the item was created.
-export function pipelineItemContent(item: {
+function pipelineItemContent(item: {
   perPlatform: string;
 }): Record<string, PlatformContent> {
   const raw = JSON.parse(item.perPlatform || "{}") as Record<string, { type: string; media: StoredFile[] }>;
@@ -109,22 +110,50 @@ export async function createPost(input: CreatePostInput) {
   return { post, deduped: false };
 }
 
-// Publishes every pending target of a post through its platform adapter.
+// Posts this process is sending right now. On globalThis because Next bundles the
+// scheduler and the routes separately, and both need the same set.
+const shared = globalThis as unknown as { postsInFlight?: Set<string> };
+export const inFlight = (shared.postsInFlight ??= new Set<string>());
+
+/**
+ * Sends a post that has been claimed (status "publishing") to every network still
+ * waiting. Each network is claimed on its own before anything is sent, so two
+ * workers can never send the same one, and one cut off halfway is left marked
+ * "publishing" for the scheduler to find.
+ */
 export async function publishPost(postId: string) {
+  if (inFlight.has(postId)) return { status: "publishing", results: [] };
+  inFlight.add(postId);
+  try {
+    return await sendTargets(postId);
+  } finally {
+    inFlight.delete(postId);
+  }
+}
+
+type Result = { platform: string; success: boolean; url?: string; error?: string };
+
+async function sendTargets(postId: string): Promise<{ status: string; results: Result[] }> {
   const post = await db.post.findUnique({
     where: { id: postId },
     include: { targets: true, profile: { include: { socialAccounts: true, account: true } } },
   });
   if (!post) throw new Error("Post not found");
-
-  await db.post.update({ where: { id: postId }, data: { status: "publishing" } });
+  if (post.status !== "publishing") return { status: post.status, results: [] };
 
   const connected = new Map(post.profile.socialAccounts.map((a) => [a.platform, a]));
-  const results = [];
+  const results: Result[] = [];
 
   for (const target of post.targets.filter((t) => t.status === "pending")) {
+    const claimed = await db.postTarget.updateMany({
+      where: { id: target.id, status: "pending" },
+      data: { status: "publishing" },
+    });
+    if (claimed.count === 0) continue;
+
     const def = PLATFORM_MAP[target.platform];
     const account = connected.get(target.platform);
+    let sent: { url: string; externalId: string | null };
     try {
       if (!def) throw new Error(`Unknown platform "${target.platform}"`);
       if (!account) throw new Error(`No ${def.name} account connected to profile "${post.profile.name}"`);
@@ -150,7 +179,7 @@ export async function publishPost(postId: string) {
 
       validateMediaForPlatform(def, type, media);
       const fresh = await ensureFreshToken(account);
-      const { url, externalId } = await publisher({
+      sent = await publisher({
         account: fresh,
         type,
         media,
@@ -161,11 +190,6 @@ export async function publishPost(postId: string) {
         firstComment: target.firstComment,
         options: parseOptions(target.platform, target.options),
       });
-      await db.postTarget.update({
-        where: { id: target.id },
-        data: { status: "published", externalUrl: url, externalId, publishedAt: new Date(), error: null },
-      });
-      results.push({ platform: target.platform, success: true, url });
     } catch (err) {
       const message = err instanceof Error ? err.message : "Publish failed";
       // Expired/revoked tokens flip the account so the UI prompts a reconnect.
@@ -174,19 +198,30 @@ export async function publishPost(postId: string) {
           .update({ where: { id: account.id }, data: { status: "needs_reauth" } })
           .catch(() => {});
       }
-      await db.postTarget.update({
+      await db.postTarget.updateMany({
         where: { id: target.id },
         data: { status: "failed", error: message },
       });
       results.push({ platform: target.platform, success: false, error: message });
+      continue;
     }
+    // Outside the try: it is live now, so a failed write must not read as "failed".
+    await db.postTarget.updateMany({
+      where: { id: target.id },
+      data: { status: "published", externalUrl: sent.url, externalId: sent.externalId, publishedAt: new Date(), error: null },
+    });
+    results.push({ platform: target.platform, success: true, url: sent.url });
   }
 
   const targets = await db.postTarget.findMany({ where: { postId } });
+  // Another worker holds the rest, and will finish the post.
+  if (targets.some((t) => t.status === "pending" || t.status === "publishing")) return { status: "publishing", results };
+
   const ok = targets.filter((t) => t.status === "published").length;
   const failed = targets.filter((t) => t.status === "failed").length;
   const finalStatus = failed === 0 ? "published" : ok === 0 ? "failed" : "partial";
-  await db.post.update({ where: { id: postId }, data: { status: finalStatus } });
+  const finished = await db.post.updateMany({ where: { id: postId, status: "publishing" }, data: { status: finalStatus } });
+  if (finished.count === 0) return { status: finalStatus, results };
 
   const accountId = post.profile.accountId;
   await db.notification.create({
@@ -217,10 +252,46 @@ export async function publishPost(postId: string) {
   return { status: finalStatus, results };
 }
 
-export async function retryFailedTargets(postId: string) {
+/** Lines a post's failed networks up again. False when there is nothing to retry. */
+export async function claimRetry(postId: string): Promise<boolean> {
+  if (!(await claimPost(postId, ["failed", "partial"]))) return false;
   await db.postTarget.updateMany({
     where: { postId, status: "failed" },
     data: { status: "pending", error: null },
   });
-  return publishPost(postId);
+  return true;
+}
+
+/**
+ * Publishes one pipeline item. It is taken off the list first: a crash can then
+ * skip an item, which someone will notice, but never post it twice.
+ */
+export async function publishPipelineItem(
+  pipe: { id: string; profileId: string; platforms: string },
+  item: { id: string; type: string; title: string; description: string; mediaFiles: string; perPlatform: string }
+) {
+  const now = new Date();
+  const claimed = await db.pipelineItem.updateMany({
+    where: { id: item.id, status: "pending" },
+    data: { status: "published", publishedAt: now },
+  });
+  if (claimed.count === 0) return null;
+  await db.pipeline.update({ where: { id: pipe.id }, data: { lastRunAt: now } });
+  let post;
+  try {
+    ({ post } = await createPost({
+      profileId: pipe.profileId,
+      type: item.type as PostType,
+      title: item.title,
+      description: item.description,
+      platforms: JSON.parse(pipe.platforms),
+      media: JSON.parse(item.mediaFiles),
+      perPlatform: pipelineItemContent(item),
+      source: "pipeline",
+    }));
+  } catch (err) {
+    await db.pipelineItem.update({ where: { id: item.id }, data: { status: "pending", publishedAt: null } });
+    throw err;
+  }
+  return publishPost(post.id);
 }

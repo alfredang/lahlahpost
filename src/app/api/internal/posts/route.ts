@@ -2,15 +2,16 @@ import { after, NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { requireSession } from "@/lib/internal-auth";
 import { saveUploadedFile, sanitizeStoredMedia, StoredFile } from "@/lib/upload";
-import { createPost, publishPost, retryFailedTargets, PlatformContent } from "@/lib/publish";
-import { nextAvailableSlot } from "@/lib/queue";
+import { claimRetry, createPost, publishPost, PlatformContent } from "@/lib/publish";
+import { cancelScheduled, claimPost, futureDate, intoNextSlot, reschedulePost, ScheduleError } from "@/lib/schedule";
 import { PostType, PLATFORM_MAP } from "@/lib/platforms";
 import { PublishOptions, sanitizeOptionsMap } from "@/lib/publish-options";
-import { describePost } from "@/lib/video-post";
+import { describePost, PostDetail } from "@/lib/video-post";
 
 const POST_TYPES = new Set(["text", "photos", "video"]);
 
-// GET ?requestId= — per-platform progress, polled by the Video page.
+// GET ?requestId= — per-platform progress, polled by the Video page. Add
+// &detail=1 for the words as well, which the calendar shows.
 // Without it, the 30 most recent posts.
 export async function GET(req: NextRequest) {
   const auth = await requireSession();
@@ -26,10 +27,17 @@ export async function GET(req: NextRequest) {
   }
   const post = await db.post.findFirst({
     where: { requestId: req.nextUrl.searchParams.get("requestId") ?? "", profile: { accountId: auth } },
-    include: { targets: true },
+    include: { targets: true, profile: true },
   });
   if (!post) return NextResponse.json({ success: false, error: "Not found" }, { status: 404 });
-  return NextResponse.json({ success: true, post: describePost(post) });
+  if (!req.nextUrl.searchParams.has("detail")) return NextResponse.json({ success: true, post: describePost(post) });
+  const detail: PostDetail = {
+    ...describePost(post),
+    type: post.type,
+    profile: post.profile.name,
+    words: Object.fromEntries(post.targets.map((t) => [t.platform, [t.adaptedTitle, t.adaptedBody].filter(Boolean).join("\n\n")])),
+  };
+  return NextResponse.json({ success: true, post: detail });
 }
 
 // POST — create a post from the dashboard Upload and Video pages (multipart)
@@ -119,21 +127,14 @@ export async function POST(req: NextRequest) {
 
   let scheduledAt: Date | null = null;
   if (mode === "schedule") {
-    scheduledAt = new Date(String(form.get("scheduledAt")));
-    if (isNaN(scheduledAt.getTime())) {
-      return NextResponse.json({ success: false, error: "Invalid schedule date" }, { status: 400 });
+    try {
+      scheduledAt = futureDate(form.get("scheduledAt"));
+    } catch {
+      return NextResponse.json({ success: false, error: "Pick a date and time in the future" }, { status: 400 });
     }
-    if (scheduledAt.getTime() <= Date.now()) {
-      return NextResponse.json(
-        { success: false, error: "Scheduled time must be in the future" },
-        { status: 400 }
-      );
-    }
-  } else if (mode === "queue") {
-    scheduledAt = await nextAvailableSlot(profile.id);
   }
 
-  const { post } = await createPost({
+  const save = (at: Date | null) => createPost({
     profileId: profile.id,
     type,
     title: String(form.get("title") ?? ""),
@@ -144,10 +145,11 @@ export async function POST(req: NextRequest) {
     media,
     perPlatform,
     options,
-    scheduledAt,
+    scheduledAt: at,
     source: "manual",
     draft: mode === "draft",
   });
+  const { post } = mode === "queue" ? await intoNextSlot(profile.id, save) : await save(scheduledAt);
 
   // background=true returns at once and leaves the caller to poll GET, instead
   // of holding a request open for minutes while every network processes a video.
@@ -163,7 +165,7 @@ export async function POST(req: NextRequest) {
     success: true,
     requestId: post.requestId,
     status: post.status,
-    scheduledAt: scheduledAt?.toISOString() ?? null,
+    scheduledAt: post.scheduledAt?.toISOString() ?? null,
   });
 }
 
@@ -176,7 +178,11 @@ const ownPost = (accountId: string, id: unknown, requestId: unknown) =>
     },
   });
 
-// PATCH — { postId | requestId, action: "retry" | "publish-now", background? }
+// PATCH — { postId | requestId, action, ... }
+//   retry        background?: true answers at once
+//   publish-now  a draft or a scheduled post
+//   reschedule   scheduledAt: ISO time in the future
+//   cancel       deletes a post that is still waiting
 export async function PATCH(req: NextRequest) {
   const auth = await requireSession();
   if (auth instanceof NextResponse) return auth;
@@ -185,33 +191,43 @@ export async function PATCH(req: NextRequest) {
   const post = await ownPost(auth, body.postId, body.requestId);
   if (!post) return NextResponse.json({ success: false, error: "Not found" }, { status: 404 });
 
-  if (body.action === "retry" && body.background === true) {
+  const gone = () => NextResponse.json({ success: false, error: "This post is no longer scheduled. It may have just gone out." }, { status: 409 });
+
+  if (body.action === "retry") {
     // Claimed first, so two taps can't send it twice.
-    const claimed = await db.post.updateMany({
-      where: { id: post.id, status: { in: ["failed", "partial"] } },
-      data: { status: "publishing" },
-    });
-    if (claimed.count === 0) {
+    if (!(await claimRetry(post.id))) {
       return NextResponse.json({ success: false, error: "There is nothing to retry on this post" }, { status: 409 });
     }
-    after(() => retryFailedTargets(post.id).catch((err) => console.error("[posts] retry failed:", err)));
-    return NextResponse.json({ success: true, requestId: post.requestId, status: "publishing" });
-  }
-  if (body.action === "retry") {
-    const result = await retryFailedTargets(post.id);
+    if (body.background === true) {
+      after(() => publishPost(post.id).catch((err) => console.error("[posts] retry failed:", err)));
+      return NextResponse.json({ success: true, requestId: post.requestId, status: "publishing" });
+    }
+    const result = await publishPost(post.id);
     return NextResponse.json({ success: true, ...result });
   }
   if (body.action === "publish-now") {
-    // Claim it first, so a double click or the scheduler can't post it twice.
-    const claimed = await db.post.updateMany({
-      where: { id: post.id, status: { in: ["draft", "scheduled"] } },
-      data: { status: "publishing" },
-    });
-    if (claimed.count === 0) {
+    // Claim it first, so a double click or the scheduler can't post it twice. A
+    // post that had a later time moves to now, where the calendar should show it.
+    if (!(await claimPost(post.id, ["draft", "scheduled"], post.scheduledAt ? { scheduledAt: new Date() } : {}))) {
       return NextResponse.json({ success: false, error: "This post is already publishing or published" }, { status: 409 });
     }
     after(() => publishPost(post.id).catch((err) => console.error("[posts] draft publish failed:", err)));
     return NextResponse.json({ success: true, requestId: post.requestId, status: "publishing" });
+  }
+  if (body.action === "reschedule") {
+    let at: Date;
+    try {
+      at = futureDate(body.scheduledAt, { field: "scheduledAt", offset: true });
+    } catch (err) {
+      if (!(err instanceof ScheduleError)) throw err;
+      return NextResponse.json({ success: false, error: "Pick a date and time in the future" }, { status: 400 });
+    }
+    if (!(await reschedulePost(post.id, at))) return gone();
+    return NextResponse.json({ success: true, requestId: post.requestId, status: "scheduled", scheduledAt: at.toISOString() });
+  }
+  if (body.action === "cancel") {
+    if (!(await cancelScheduled(post.id))) return gone();
+    return NextResponse.json({ success: true, requestId: post.requestId, cancelled: true });
   }
   return NextResponse.json({ success: false, error: "Unknown action" }, { status: 400 });
 }

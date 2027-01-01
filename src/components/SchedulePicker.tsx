@@ -59,6 +59,7 @@ export function SchedulePicker({
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
+        e.preventDefault(); // inside a dialog, close only the picker
         setOpen(false);
         trigger.current?.focus();
       }

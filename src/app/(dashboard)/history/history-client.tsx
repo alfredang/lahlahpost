@@ -32,7 +32,7 @@ function relative(iso: string) {
   const min = Math.floor(abs / 60000);
   const h = Math.floor(min / 60);
   const d = Math.floor(h / 24);
-  const s = d > 0 ? (d === 1 ? "yesterday" : `${d} days`) : h > 0 ? `${h} hours` : `${Math.max(1, min)} min`;
+  const s = d > 0 ? `${d} day${d === 1 ? "" : "s"}` : h > 0 ? `${h} hour${h === 1 ? "" : "s"}` : `${Math.max(1, min)} min`;
   if (d === 1 && !future) return "yesterday";
   return future ? `in ${s}` : `${s} ago`;
 }

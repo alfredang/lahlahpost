@@ -103,7 +103,8 @@ export default function DocsPage() {
                 <Param name="platform[]" required>Repeat for each target platform.</Param>
                 <Param name="description">Longer caption; falls back to title.</Param>
                 <Param name="first_comment">Auto-posted first comment (IG, FB, Threads, Bluesky, Reddit, X, YouTube, LinkedIn).</Param>
-                <Param name="scheduled_date">ISO-8601 datetime to schedule instead of posting now.</Param>
+                <Param name="scheduled_date">ISO-8601 datetime to schedule instead of posting now, e.g. <code className="font-mono text-xs">2027-01-15T09:00:00+08:00</code>. A time in the past is refused.</Param>
+                <Param name="use_next_slot">true → schedule into the profile&apos;s next free queue slot. Use this or scheduled_date, not both.</Param>
                 <Param name="autogenerate">true → AI-generate title/description.</Param>
                 <Param name="&lt;platform&gt;_title / _description">Per-platform overrides, e.g. <code className="font-mono text-xs">instagram_title</code>, <code className="font-mono text-xs">youtube_description</code>.</Param>
               </tbody>
@@ -161,9 +162,13 @@ GET /api/uploadposts/schedule
 
 # Reschedule
 PATCH /api/uploadposts/schedule
-{ "request_id": "REQ", "scheduled_date": "2026-08-01T09:00:00+08:00" }
+{ "request_id": "REQ", "scheduled_date": "2027-01-15T09:00:00+08:00" }
 
-# Cancel
+# …or move it to the next free queue slot
+PATCH /api/uploadposts/schedule
+{ "request_id": "REQ", "use_next_slot": true }
+
+# Cancel (409 when it has just gone out)
 DELETE /api/uploadposts/schedule?request_id=REQ`} />
         </Section>
 

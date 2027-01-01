@@ -64,6 +64,22 @@ export const PROMPTS: McpPrompt[] = [
     text: (v) =>
       `I have these clips: ${v}. Write the title, captions and hashtags for each, suggest a posting time for each one this week in my time zone, and schedule them after I approve the plan.`,
   },
+  {
+    name: "schedule_next_slot",
+    title: "Line up the next free slot",
+    description: "Queue a post without picking a time",
+    argument: { name: "post", description: "A video, or what the post is about" },
+    text: (v) =>
+      `Prepare ${v} for my connected channels and show me the words. Once I say yes, schedule it in the next free slot of my posting queue and tell me the day and time it got in my time zone.`,
+  },
+  {
+    name: "review_schedule",
+    title: "See and move what's coming up",
+    description: "Check the schedule and change it",
+    argument: { name: "change", description: "What to move, or leave as it is" },
+    text: (v) =>
+      `List everything I have scheduled, soonest first, with the day, time and networks in my time zone. Then ${v}. Show me each change before you make it.`,
+  },
 ];
 
 export const listPrompts = () =>

@@ -5,6 +5,10 @@ import { saveUploadedFile, StoredFile } from "./upload";
 import { createPost, publishPost } from "./publish";
 import { platformsForType, PostType, PLATFORM_MAP } from "./platforms";
 import { generateCopy } from "./ai";
+import { futureDate, intoNextSlot, ScheduleError } from "./schedule";
+
+// "Now" from a client whose clock runs a little behind still means now.
+const CLOCK_GRACE_MS = 5 * 60_000;
 
 function fields(form: FormData, name: string): string[] {
   // Accept platform[] repeated fields and single comma-separated values
@@ -79,6 +83,11 @@ export function makeUploadHandler(opts: {
       );
     }
 
+    const queue = text(form, "use_next_slot") === "true";
+    if (queue && (text(form, "scheduled_date") || text(form, "scheduled_at"))) {
+      return respond({ success: false, error: 'Use either "scheduled_date" or "use_next_slot", not both' }, 400);
+    }
+
     // Save media
     const media: StoredFile[] = [];
     for (const field of opts.fileFields) {
@@ -119,13 +128,15 @@ export function makeUploadHandler(opts: {
     const scheduledRaw = text(form, "scheduled_date") || text(form, "scheduled_at");
     let scheduledAt: Date | null = null;
     if (scheduledRaw) {
-      scheduledAt = new Date(scheduledRaw);
-      if (isNaN(scheduledAt.getTime())) {
-        return respond({ success: false, error: "Invalid scheduled_date. Use ISO-8601 (e.g. 2026-08-01T09:00:00+08:00)" }, 400);
+      try {
+        scheduledAt = futureDate(scheduledRaw, { graceMs: CLOCK_GRACE_MS });
+      } catch (err) {
+        if (!(err instanceof ScheduleError)) throw err;
+        return respond({ success: false, error: err.message }, 400);
       }
     }
 
-    const { post, deduped } = await createPost({
+    const save = (at: Date | null) => createPost({
       profileId: profile.id,
       type: opts.type,
       title,
@@ -134,10 +145,12 @@ export function makeUploadHandler(opts: {
       overrides,
       platforms,
       media,
-      scheduledAt,
+      scheduledAt: at,
       source: "api",
       idempotencyKey: req.headers.get("idempotency-key"),
     });
+    const { post, deduped } = queue ? await intoNextSlot(profile.id, save) : await save(scheduledAt);
+    scheduledAt = post.scheduledAt;
 
     if (deduped) {
       return respond({ success: true, request_id: post.requestId, deduped: true, message: "Duplicate request (Idempotency-Key already processed)" }, 200);

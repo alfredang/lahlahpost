@@ -2,10 +2,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ChannelCard, ComposerHeader, NoProfile, PostResult, Profile, readyIn, sendPost, SendRow, When, WhenPicker } from "@/components/composer";
+import { ChannelCard, ComposerHeader, isLater, NoProfile, PostResult, Profile, readyIn, sendPost, SendRow, setWhenFields, When, WhenPicker, whenProblem } from "@/components/composer";
 import { PlatformIcon } from "@/components/PlatformIcon";
 import { CONNECTABLE_PLATFORM_SET, graphemeLength, PLATFORM_MAP, platformsForType } from "@/lib/platforms";
 import { PRIVACY_LABELS, YOUTUBE_PRIVACY } from "@/lib/publish-options";
+import { startOfDay } from "@/lib/local-time";
 import { composeCopy, PostStatus } from "@/lib/video-post";
 import type { StoredFile } from "@/lib/upload";
 import { EMPTY_TIKTOK, tiktokProblem, TikTokSettings, TikTokState } from "./tiktok-settings";
@@ -31,7 +32,7 @@ function clock(seconds: number) {
   return `${h ? `${h}:${String(m).padStart(2, "0")}` : m}:${String(s % 60).padStart(2, "0")}`;
 }
 
-export function VideoClient({ profiles }: { profiles: Profile[] }) {
+export function VideoClient({ profiles, day }: { profiles: Profile[]; day?: string }) {
   // Open on a profile that can actually post.
   const [profileId, setProfileId] = useState(() => (profiles.find((p) => readyIn(p).size > 0) ?? profiles[0])?.id ?? "");
   const profile = profiles.find((p) => p.id === profileId);
@@ -54,8 +55,8 @@ export function VideoClient({ profiles }: { profiles: Profile[] }) {
   const [writer, setWriter] = useState<{ open: boolean; topic: string; busy: boolean; note?: string; error?: string }>(WRITER);
   const [ytPrivacy, setYtPrivacy] = useState<string>("public");
   const [tiktok, setTiktok] = useState<TikTokState>(EMPTY_TIKTOK);
-  const [when, setWhen] = useState<When>("now");
-  const [scheduledAt, setScheduledAt] = useState("");
+  const [when, setWhen] = useState<When>(() => (day ? "schedule" : "now"));
+  const [scheduledAt, setScheduledAt] = useState(() => startOfDay(day));
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -175,8 +176,8 @@ export function VideoClient({ profiles }: { profiles: Profile[] }) {
               ? `This video is too long for ${tooLong.map((p) => PLATFORM_MAP[p].name).join(" and ")}`
               : selected.includes("tiktok") && tiktokProblem(tiktok)
                 ? tiktokProblem(tiktok)
-                : when === "schedule" && !scheduledAt
-                  ? "Pick a date and time"
+                : whenProblem(when, scheduledAt)
+                  ? whenProblem(when, scheduledAt)
                   : upload.state === "uploading"
                     ? `Uploading your video, ${upload.percent}%`
                     : null;
@@ -200,9 +201,8 @@ export function VideoClient({ profiles }: { profiles: Profile[] }) {
     form.set("platforms", JSON.stringify(selected));
     form.set("stagedMedia", JSON.stringify([upload.media]));
     form.set("options", JSON.stringify({ youtube: { privacy: ytPrivacy }, tiktok: tiktok.options }));
-    form.set("mode", when);
+    setWhenFields(form, when, scheduledAt);
     form.set("background", "true");
-    if (when === "schedule") form.set("scheduledAt", new Date(scheduledAt).toISOString());
     try {
       setPost(await sendPost(form, copy.title, selected));
       window.scrollTo({ top: 0 });
@@ -239,7 +239,7 @@ export function VideoClient({ profiles }: { profiles: Profile[] }) {
 
   const n = selected.length;
   const action =
-    when === "draft" ? "Save draft" : when === "schedule" ? "Schedule video" : `Publish to ${n || "your"} channel${n === 1 ? "" : "s"}`;
+    when === "draft" ? "Save draft" : isLater(when) ? "Schedule video" : `Publish to ${n || "your"} channel${n === 1 ? "" : "s"}`;
 
   return (
     <div>
@@ -469,7 +469,7 @@ export function VideoClient({ profiles }: { profiles: Profile[] }) {
               </section>
             )}
 
-            <WhenPicker when={when} onWhen={setWhen} at={scheduledAt} onAt={setScheduledAt} />
+            <WhenPicker when={when} onWhen={setWhen} at={scheduledAt} onAt={setScheduledAt} profileId={profileId} />
             <SendRow action={action} blocker={blocker} error={error} busy={submitting} onSend={submit} />
           </div>
 

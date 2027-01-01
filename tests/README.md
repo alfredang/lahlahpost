@@ -38,6 +38,9 @@ so the tests depend on nothing in the database and never touch real accounts.
 | `drafts.test.mjs` | per-platform draft creation + validation (draft/queue modes only) |
 | `pipelines.test.mjs` | pipeline create incl. per-platform content, validation, manage, delete |
 | `mcp.test.mjs` | remote MCP endpoint: auth, tool list, upload tickets, drafts, scheduling, publishing a draft |
+| `schedule.test.mjs` | moving, cancelling and posting early, next free slot, past times refused, owner checks, in the session, REST and MCP routes |
+| `scheduler.test.mts` | one due post is published once: overlapping ticks, restart mid-publish, overdue posts. Fake publishers. Needs `TEST_DATABASE_URL`, a local database with "test" in its name; skipped without it |
+| `partner.test.mjs` | `/api/partner/learners`: who may call it, limits, accounts created. The admin half needs `QA_ADMIN_API_KEY`, a key of an admin account on a throwaway database |
 | `authz.test.mjs` | cross-account isolation — account A can't read/mutate B's pipeline, profile, queue, or post |
 | `quotas.test.mjs` | free-plan limits — profiles (429), team seats (403), ffmpeg minutes, uploads/month (429, filled with scheduled posts so nothing publishes) |
 | `dashboard-session.test.mjs` | pipeline persists across a full reload, all dashboard pages render, deleted-account redirect |

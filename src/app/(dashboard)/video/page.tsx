@@ -5,8 +5,10 @@ import { VideoClient } from "./video-client";
 export const metadata = { title: "Post a video" };
 export const dynamic = "force-dynamic";
 
-export default async function VideoPage() {
+// ?on=2027-01-05 comes from the calendar: that day is filled in.
+export default async function VideoPage({ searchParams }: { searchParams: Promise<{ on?: string | string[] }> }) {
   const account = await requireSessionAccount();
+  const { on } = await searchParams;
   const profiles = await db.profile.findMany({
     where: { accountId: account.id },
     include: { socialAccounts: true },
@@ -14,6 +16,7 @@ export default async function VideoPage() {
   });
   return (
     <VideoClient
+      day={typeof on === "string" ? on : undefined}
       profiles={profiles.map((p) => ({
         id: p.id,
         name: p.name,

@@ -8,6 +8,8 @@
 import { db } from "./db";
 import { checkUploadQuota } from "./apikey";
 import { createPost, publishPost } from "./publish";
+import { getQueueConfig } from "./queue";
+import { futureDate, intoNextSlot, reschedulePost, ScheduleError } from "./schedule";
 import { REAL_PUBLISHERS } from "./publishers";
 import { PLATFORM_MAP, PostType, CONNECTABLE_PLATFORM_SET } from "./platforms";
 import { importRemoteMedia, MediaError, storedFileFor } from "./media-stream";
@@ -80,15 +82,16 @@ async function resolveProfile(accountId: string, name: string) {
 
 function parseSchedule(raw: string): Date | null {
   if (!raw) return null;
-  // Without an offset the time would silently be read in the server's zone.
-  if (!/T\d{2}:\d{2}.*(Z|[+-]\d{2}:?\d{2})$/i.test(raw)) {
-    throw new ToolError('"scheduled_date" needs a date, time and UTC offset, e.g. 2027-01-15T09:00:00+08:00');
+  try {
+    return futureDate(raw, { offset: true });
+  } catch (err) {
+    throw err instanceof ScheduleError ? new ToolError(err.message) : err;
   }
-  const at = new Date(raw);
-  if (isNaN(at.getTime())) throw new ToolError('"scheduled_date" is not a valid date');
-  if (at.getTime() <= Date.now()) throw new ToolError('"scheduled_date" must be in the future');
-  return at;
 }
+
+/** A time as the user reads it, so an agent needn't convert from UTC. */
+const readable = (at: Date, timeZone: string) =>
+  `${at.toLocaleString("en-GB", { timeZone, weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" })} (${timeZone})`;
 
 /** Files the user attached in ChatGPT, which it passes as short-lived links. */
 function attached(args: Args, name: string): { url: string; name?: string }[] {
@@ -133,7 +136,10 @@ async function submit(type: PostType, args: Args, ctx: ToolContext, loadFiles: (
   const profile = await resolveProfile(ctx.accountId, str(args, "profile"));
   const draft = args.draft === true;
   const scheduledAt = parseSchedule(str(args, "scheduled_date"));
-  if (draft && scheduledAt) throw new ToolError('Use either "draft" or "scheduled_date", not both');
+  const queue = args.use_next_slot === true;
+  if (Number(draft) + Number(Boolean(scheduledAt)) + Number(queue) > 1) {
+    throw new ToolError('Use only one of "draft", "scheduled_date" and "use_next_slot"');
+  }
 
   const title = str(args, "title");
   const caption = str(args, "caption");
@@ -178,7 +184,7 @@ async function submit(type: PostType, args: Args, ctx: ToolContext, loadFiles: (
   if (quota) throw new ToolError((await quota.json()).error);
 
   const media = await loadFiles();
-  const { post, deduped } = await createPost({
+  const save = (at: Date | null) => createPost({
     profileId: profile.id,
     type,
     title: copy.title,
@@ -188,12 +194,14 @@ async function submit(type: PostType, args: Args, ctx: ToolContext, loadFiles: (
     platforms,
     media,
     options,
-    scheduledAt,
+    scheduledAt: at,
     draft,
     source: "api",
     idempotencyKey,
   });
-  if (!draft && !scheduledAt && !deduped) {
+  const { post, deduped } = queue ? await intoNextSlot(profile.id, save) : await save(scheduledAt);
+  const slot = queue && post.scheduledAt ? readable(post.scheduledAt, (await getQueueConfig(profile.id)).timezone) : null;
+  if (!draft && !scheduledAt && !queue && !deduped) {
     ctx.background(() => publishPost(post.id));
   }
   const view = describePost(post);
@@ -201,8 +209,8 @@ async function submit(type: PostType, args: Args, ctx: ToolContext, loadFiles: (
     ...view,
     next: draft
       ? `Saved as a draft. Review it at ${ctx.baseUrl}/history`
-      : scheduledAt
-        ? "Scheduled. Use cancel_scheduled_post to stop it."
+      : post.scheduledAt
+        ? `Scheduled${slot ? ` for the next free queue slot, ${slot}. Queue times are set at ${ctx.baseUrl}/calendar/queue` : ""}. Use reschedule_post to move it or cancel_scheduled_post to stop it.`
         : "Publishing now. Call get_post_status with this request_id every 10 to 15 seconds until status is published, partial or failed.",
   };
 }
@@ -230,6 +238,7 @@ const common = {
   },
   profile: { type: "string", description: "Profile name. Only needed when the account has more than one." },
   scheduled_date: { type: "string", description: "Publish later. ISO 8601 with an offset, e.g. 2027-01-15T09:00:00+08:00." },
+  use_next_slot: { type: "boolean", description: "true publishes at the next free slot in the profile's posting queue instead of a time you choose. Not with scheduled_date or draft. The result says which slot it got." },
   draft: { type: "boolean", description: "Save without publishing so a person can review it first." },
   first_comment: { type: "string", description: "Comment to add under the post where the network supports it." },
   idempotency_key: { type: "string", description: "Any unique string. Reusing it returns the first post instead of posting twice." },
@@ -319,7 +328,7 @@ export const TOOLS: Tool[] = [
     name: "upload_video",
     title: "Post a video",
     description:
-      "Posts one video to YouTube, Instagram, TikTok and other connected networks, now or at a scheduled time. This publishes publicly unless privacy, draft or scheduled_date says otherwise, so confirm the caption and networks with the user first. Returns a request_id straight away; use get_post_status for the links.",
+      "Posts one video to YouTube, Instagram, TikTok and other connected networks, now, at a time you give or in the next free queue slot. This publishes publicly unless privacy, draft or scheduled_date says otherwise, so confirm the caption and networks with the user first. Returns a request_id straight away; use get_post_status for the links.",
     inputSchema: {
       type: "object",
       properties: {
@@ -375,7 +384,7 @@ export const TOOLS: Tool[] = [
   {
     name: "get_post_status",
     title: "Check a post",
-    description: "Status of a post on each network, with the live link or the reason it failed.",
+    description: "Status of a post on each network: the time it is scheduled for, the live link once it is published, or the reason it failed.",
     inputSchema: {
       type: "object",
       properties: { request_id: { type: "string" } },
@@ -394,8 +403,8 @@ export const TOOLS: Tool[] = [
   },
   {
     name: "list_posts",
-    title: "List recent posts",
-    description: "Most recent posts first. Filter by status to see what is scheduled or failed.",
+    title: "List posts and their links",
+    description: "Recent posts with their scheduled time and the link on each network. Newest first. With status scheduled, the next to go out comes first.",
     inputSchema: {
       type: "object",
       properties: {
@@ -410,10 +419,37 @@ export const TOOLS: Tool[] = [
       const posts = await db.post.findMany({
         where: { profile: { accountId: ctx.accountId }, ...(status ? { status } : {}) },
         include: { targets: true },
-        orderBy: { createdAt: "desc" },
+        orderBy: status === "scheduled" ? { scheduledAt: "asc" } : { createdAt: "desc" },
         take: Math.min(50, Math.max(1, Math.trunc(Number(args.limit)) || 10)),
       });
       return { posts: posts.map(describePost) };
+    },
+  },
+  {
+    name: "reschedule_post",
+    title: "Move a scheduled post",
+    description: "Changes when a scheduled post goes out. Only works while it is still waiting. Find the request_id with list_posts, status scheduled.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        request_id: { type: "string" },
+        scheduled_date: { type: "string", description: "The new time. ISO 8601 with an offset, e.g. 2027-01-15T09:00:00+08:00. Must be in the future." },
+      },
+      required: ["request_id", "scheduled_date"],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    run: async (args, ctx) => {
+      const at = parseSchedule(str(args, "scheduled_date"));
+      if (!at) throw new ToolError('Give the new time in "scheduled_date"');
+      const post = await db.post.findFirst({
+        where: { requestId: str(args, "request_id"), profile: { accountId: ctx.accountId } },
+        include: { targets: true },
+      });
+      if (!post || !(await reschedulePost(post.id, at))) {
+        throw new ToolError("No scheduled post with that request_id. It may already have been published.");
+      }
+      return describePost({ ...post, status: "scheduled", scheduledAt: at });
     },
   },
   {

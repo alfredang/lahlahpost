@@ -8,6 +8,8 @@ import { useEffect, useState } from "react";
 import { PlatformIcon } from "@/components/PlatformIcon";
 import { SchedulePicker } from "@/components/SchedulePicker";
 import { PLATFORM_MAP } from "@/lib/platforms";
+import { hasPassed, longWhen, shortWhen, zoneLabel } from "@/lib/local-time";
+import { useHydrated } from "@/lib/use-hydrated";
 import type { PostStatus } from "@/lib/video-post";
 
 export interface Profile {
@@ -16,7 +18,7 @@ export interface Profile {
   accounts: { platform: string; handle: string; status: string }[];
 }
 
-export type When = "now" | "schedule" | "draft";
+export type When = "now" | "schedule" | "queue" | "draft";
 
 export const readyIn = (p?: Profile) => new Set(p?.accounts.filter((a) => a.status === "connected").map((a) => a.platform));
 
@@ -159,16 +161,87 @@ export function Choices<T extends string>({ labelledBy, options, value, onChange
   );
 }
 
-const WHEN = [["now", "Now"], ["schedule", "Schedule"], ["draft", "Save as draft"]] as const;
+const WHEN = [
+  ["now", "Publish now", "Goes out when you press the button"],
+  ["schedule", "Pick a time", "You choose the day and hour"],
+  ["queue", "Next free slot", "Your posting times decide"],
+  ["draft", "Save a draft", "Publish it later from History"],
+] as const;
 
-export function WhenPicker({ when, onWhen, at, onAt }: { when: When; onWhen: (w: When) => void; at: string; onAt: (v: string) => void }) {
+/** What stops a post being scheduled, said next to the button. */
+export const whenProblem = (when: When, at: string) =>
+  when !== "schedule" ? null : !at ? "Pick a date and time" : hasPassed(at) ? "That time has passed. Pick a later one" : null;
+
+export const isLater = (when: When) => when === "schedule" || when === "queue";
+
+/** Adds the chosen time to a post being sent. */
+export function setWhenFields(form: FormData, when: When, at: string) {
+  form.set("mode", when);
+  if (when === "schedule") form.set("scheduledAt", new Date(at).toISOString());
+}
+
+export function WhenPicker({ when, onWhen, at, onAt, profileId }: {
+  when: When;
+  onWhen: (w: When) => void;
+  at: string;
+  onAt: (v: string) => void;
+  profileId: string;
+}) {
+  const hydrated = useHydrated();
+  // The slot is read with the profile it belongs to, so an old answer never shows.
+  const [next, setNext] = useState<{ profileId: string; time: string | null } | null>(null);
+  useEffect(() => {
+    let stale = false;
+    fetch(`/api/internal/queue?profileId=${encodeURIComponent(profileId)}`)
+      .then((r) => r.json())
+      .then((d) => {
+        const free = d?.slots?.find((s: { available: boolean }) => s.available);
+        if (!stale) setNext({ profileId, time: free?.time ?? null });
+      })
+      .catch(() => {});
+    return () => { stale = true; };
+  }, [profileId]);
+  const slot = next?.profileId === profileId ? next.time : null;
+
   return (
     <section aria-labelledby="when">
-      <h2 id="when" className="text-lg font-semibold text-slate-900 dark:text-white">When?</h2>
-      <div className="mt-3 flex flex-wrap items-center gap-3">
-        <Choices labelledBy="when" options={WHEN} value={when} onChange={onWhen} />
-        {when === "schedule" && <div className="anim-reveal"><SchedulePicker value={at} onChange={onAt} /></div>}
+      <h2 id="when" className="text-lg font-semibold text-slate-900 dark:text-white">When should it go out?</h2>
+      <div role="radiogroup" aria-labelledby="when" className="mt-3 grid grid-cols-2 gap-3 xl:grid-cols-4">
+        {WHEN.map(([value, label, hint]) => {
+          const on = when === value;
+          return (
+            <button
+              key={value}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              onClick={() => onWhen(value)}
+              className={`flex cursor-pointer flex-col justify-start rounded-2xl border-2 px-4 py-3 text-left transition duration-150 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 ${
+                on
+                  ? "border-brand-500 bg-white dark:bg-brand-500/10"
+                  : "border-slate-200 bg-white/60 hover:border-slate-300 dark:border-white/10 dark:bg-white/5"
+              }`}
+            >
+              <span className="block font-semibold text-slate-900 dark:text-white">{label}</span>
+              <span className="mt-0.5 block text-sm leading-snug text-slate-600 dark:text-slate-400">
+                {value === "queue" && hydrated && slot ? shortWhen(slot) : hint}
+              </span>
+            </button>
+          );
+        })}
       </div>
+      {hydrated && when === "schedule" && (
+        <div className="anim-reveal mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+          <div className="min-w-56"><SchedulePicker value={at} onChange={onAt} /></div>
+          <p className="text-sm text-slate-600 dark:text-slate-400">Your time zone: {zoneLabel()}</p>
+        </div>
+      )}
+      {hydrated && when === "queue" && (
+        <p className="anim-reveal mt-3 text-sm text-slate-700 dark:text-slate-300">
+          {slot ? <>It goes out on <strong className="font-semibold text-slate-900 dark:text-white">{longWhen(slot)}</strong>, {zoneLabel()}. </> : "It takes the next opening in your posting times. "}
+          <Link href="/calendar/queue" className="font-medium text-brand-600 hover:underline dark:text-brand-400">Change your posting times</Link>
+        </p>
+      )}
     </section>
   );
 }
@@ -225,7 +298,7 @@ export function PostResult({ sent, noun, thumbnail, onAnother }: { sent: PostSta
     : `Your ${noun} ${noun === "post" ? "didn't go out" : "wasn't posted"}`;
   const detail =
     post.status === "scheduled" && post.scheduled_date
-      ? `It goes out on ${new Date(post.scheduled_date).toLocaleString(undefined, { dateStyle: "full", timeStyle: "short" })}.`
+      ? `It goes out on ${longWhen(post.scheduled_date)}, ${zoneLabel()}. Move it or cancel it from the calendar.`
     : post.status === "draft" ? "Press Publish next to it in History when you're ready."
     : post.status === "publishing" ? "Each network takes a minute or two to process it. You can leave this page; posting carries on."
     : post.status === "published" ? "Open each link to check how it looks."
@@ -266,8 +339,8 @@ export function PostResult({ sent, noun, thumbnail, onAnother }: { sent: PostSta
       </div>
       <div className="mt-6 flex flex-wrap gap-3">
         <button type="button" className="btn-primary" onClick={onAnother}>{noun === "post" ? "Write another post" : `Post another ${noun}`}</button>
-        <Link href={post.status === "scheduled" ? "/calendar" : "/history"} className="btn-secondary">
-          {post.status === "scheduled" ? "See calendar" : "See history"}
+        <Link href={post.status === "scheduled" ? `/calendar?post=${post.request_id}` : "/history"} className="btn-secondary">
+          {post.status === "scheduled" ? "See it on the calendar" : "See history"}
         </Link>
       </div>
     </div>

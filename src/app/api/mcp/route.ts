@@ -22,6 +22,7 @@ const INSTRUCTIONS =
   "Start with list_accounts. Local file: create_upload, PUT it with curl, then upload_video. " +
   "Posts are public by default: show the user the words and networks and get a yes first, or save a draft. " +
   "Publishing takes minutes; poll get_post_status and give the links. " +
+  "To post later, give scheduled_date (with a UTC offset) or use_next_slot; reschedule_post moves it, cancel_scheduled_post stops it. " +
   "write_post_copy writes the words for a video. No video: write_social_post, then post_text, or make_image and post_photos. " +
   "youtube_search, youtube_popular, youtube_channel_videos and get_post_results show what is working. " +
   "With LahLah Video: export the project there as an MP4, then create_upload, PUT the exported file, write_post_copy, and upload_video. Use a 9:16 export for TikTok and Reels.";
@@ -47,7 +48,7 @@ async function handle(msg: Message, ctx: ToolContext) {
       return ok({
         protocolVersion: VERSIONS.includes(wanted) ? wanted : VERSIONS[0],
         capabilities: { tools: {}, prompts: {} },
-        serverInfo: { name: "lahlahpost", title: "LahLah Post", version: "1.2.0" },
+        serverInfo: { name: "lahlahpost", title: "LahLah Post", version: "1.3.0" },
         instructions: INSTRUCTIONS,
       });
     }

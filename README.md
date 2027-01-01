@@ -12,15 +12,15 @@
 
 - **One API call, every platform** — `POST /api/upload` (video), `/api/upload_video` (alias), `/api/upload_photos`, `/api/upload_text`, `/api/uploadposts/upload-document` (LinkedIn docs)
 - **Auto-adapts content per platform** — grapheme-aware truncation (emoji count correctly 🚀), hashtags → first comment on Instagram, X weighted 280, per-platform `<platform>_title` overrides
-- **Scheduling & automation** — ISO-8601 scheduling, per-profile posting queues (timezone, active days, slots), calendar (month/week/day), recurring **content pipelines**, in-process 30s scheduler
+- **Scheduling & automation** — ISO-8601 scheduling, per-profile posting queues (timezone, active days, slots), calendar (month/week/day) where you move, send early or cancel a post and open its links, recurring **content pipelines**, in-process 30s scheduler
 - **Analytics & metrics API** — followers/reach/impressions/engagement pulled from each platform's own API, time-series charts (Recharts), CSV export, per-post metrics
 - **Whitelabel** — profiles API (`user` param), JWT connect-links so your customers link accounts under your brand
 - **Full API management** — named API keys (hashed, shown once), request logging, per-plan quotas (429), FFmpeg processing quota, idempotency keys
 - **Auth** — Google OAuth + email magic-link/OTP (passwordless), like modern SaaS
 - **Admin instance settings** — an admin configures Google OAuth, Gmail service-account sending, and SMTP at `/settings` without a redeploy; secrets are encrypted at rest and write-only in the UI, and any value set in the environment wins and shows read-only
 - **Write it for me** — a title, description, captions, hashtags and emoji written for YouTube, TikTok and Instagram Reels by Claude, using the `ANTHROPIC_API_KEY` from the environment or `/settings`; without a key you get a plain draft from your own words, and it says so
-- **Video marketing** (`/video`) — one video to YouTube, Instagram, TikTok and more: drop the file, pick channels, publish, schedule or save a draft, with live per-network progress
-- **Social marketing** (`/social`) — say what the post is about; Claude writes a version each for Facebook, LinkedIn and Instagram, with no image, an AI image (OpenAI) or your own. Edit, preview, then publish, schedule or save a draft
+- **Video marketing** (`/video`) — one video to YouTube, Instagram, TikTok and more: drop the file, pick channels, then publish now, pick a time, take the next free slot or save a draft, with live per-network progress
+- **Social marketing** (`/social`) — say what the post is about; Claude writes a version each for Facebook, LinkedIn and Instagram, with no image, an AI image (OpenAI) or your own. Edit, preview, then publish now, pick a time, take the next free slot or save a draft
 - **Theme** — light (default), dark or the device's own setting
 - **Remote MCP server** (`/api/mcp`) — Claude, ChatGPT, n8n, Muse, Codex, Cursor and other MCP apps write copy, make images, look up YouTube, and post videos, photos and text. ChatGPT can pass on a file attached in the chat. Users sign in with OAuth and can withhold posting; an API key works too. Setup steps are on the public `/mcp` page
 - **iPhone and Android apps** — separate repos, using this server's `/api/internal` routes with the normal session
@@ -82,7 +82,7 @@ curl \
   -X POST http://localhost:3000/api/upload
 ```
 
-Response: per-platform results with live post URLs. Add `scheduled_date` to schedule, `first_comment` for an auto first comment, `autogenerate=true` for AI copy.
+Response: per-platform results with live post URLs. Add `scheduled_date` (ISO 8601 with an offset) to schedule or `use_next_slot=true` for the next free queue slot, `first_comment` for an auto first comment, `autogenerate=true` for AI copy.
 
 ## API surface
 
@@ -93,9 +93,15 @@ Response: per-platform results with live post URLs. Add `scheduled_date` to sche
 | Queue | `GET/PUT /api/uploadposts/queue/settings` · `POST /api/uploadposts/add_to_queue` |
 | Analytics | `GET /api/analytics/{profile}` · `GET /api/uploadposts/post-analytics/{id}` · `GET /api/uploadposts/platform-metrics` · `GET /api/uploadposts/media` |
 | Whitelabel | `GET /api/uploadposts/me` · `POST/GET/DELETE /api/uploadposts/users` · `POST .../users/generate-jwt` · `GET .../users/validate-jwt` |
+| Partner | `GET/POST /api/partner/learners` (administrator keys only): opens accounts for a course's learners, without emailing them |
 | Processing | `POST /api/uploadposts/ffmpeg/job` · `GET /api/uploadposts/ffmpeg/usage` |
 
 Full docs with parameter tables live at **`/docs`** in the app.
+
+**Scheduling.** A 30-second tick claims each due post before sending it, so overlapping ticks and a double click
+never post twice. Posts that fell due while the site was down go out when it starts. If a restart cuts a post off
+halfway, the networks it hadn't reached are sent, and the one it was sending is marked failed with a note to check
+the channel, because it may already be live.
 
 ## SDKs & integrations (`sdks/`)
 
@@ -125,7 +131,7 @@ claude mcp add --transport http --scope user lahlah-post https://<your-host>/api
 
 | Tools | |
 |---|---|
-| Post | `list_accounts` `create_upload` `upload_video` `post_photos` `post_text` `get_post_status` `list_posts` `cancel_scheduled_post` |
+| Post | `list_accounts` `create_upload` `upload_video` `post_photos` `post_text` `get_post_status` `list_posts` `reschedule_post` `cancel_scheduled_post` |
 | Write | `write_post_copy` `check_post_copy` `write_social_post` `make_image` |
 | Research | `youtube_search` `youtube_popular` `youtube_channel_videos` `get_post_results` |
 

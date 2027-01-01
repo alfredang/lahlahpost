@@ -6,8 +6,10 @@ import { SocialClient } from "./social-client";
 export const metadata = { title: "Social marketing" };
 export const dynamic = "force-dynamic";
 
-export default async function SocialPage() {
+// ?on=2027-01-05 comes from the calendar: that day is filled in.
+export default async function SocialPage({ searchParams }: { searchParams: Promise<{ on?: string | string[] }> }) {
   const account = await requireSessionAccount();
+  const { on } = await searchParams;
   const [profiles, aiImages] = await Promise.all([
     db.profile.findMany({
       where: { accountId: account.id },
@@ -18,6 +20,7 @@ export default async function SocialPage() {
   ]);
   return (
     <SocialClient
+      day={typeof on === "string" ? on : undefined}
       aiImages={aiImages}
       isAdmin={account.role === "admin"}
       profiles={profiles.map((p) => ({

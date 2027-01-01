@@ -31,7 +31,14 @@ export interface PostStatus {
   title: string;
   scheduled_date: string | null;
   created_at: string;
-  results: Record<string, { status: string; url?: string; error?: string }>;
+  results: Record<string, { status: string; url?: string; error?: string; published_at?: string }>;
+}
+
+/** A post with its words, for the calendar. */
+export interface PostDetail extends PostStatus {
+  type: string;
+  profile: string;
+  words: Record<string, string>;
 }
 
 export function describePost(post: {
@@ -41,7 +48,7 @@ export function describePost(post: {
   description: string;
   scheduledAt: Date | null;
   createdAt: Date;
-  targets: { platform: string; status: string; externalUrl: string | null; error: string | null }[];
+  targets: { platform: string; status: string; externalUrl: string | null; error: string | null; publishedAt: Date | null }[];
 }): PostStatus {
   return {
     request_id: post.requestId,
@@ -57,6 +64,7 @@ export function describePost(post: {
           status: t.status === "pending" && post.status === "publishing" ? "publishing" : t.status,
           ...(t.externalUrl ? { url: t.externalUrl } : {}),
           ...(t.error ? { error: t.error } : {}),
+          ...(t.publishedAt ? { published_at: t.publishedAt.toISOString() } : {}),
         },
       ])
     ),

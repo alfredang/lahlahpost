@@ -26,18 +26,18 @@ export const metadata: Metadata = {
   // canonical" was raised for pages that had no canonical at all).
   alternates: { canonical: "./" },
   title: {
-    default: "LahLah Post: post videos and social posts to every channel",
+    default: "LahLah Post: schedule videos and social posts to every channel",
     template: "%s · LahLah Post",
   },
   description:
-    "Post one video to YouTube, Instagram and TikTok, or let AI write a post for Facebook, LinkedIn and more. The Professional plan is free for one year.",
+    "Schedule one video to YouTube, Instagram and TikTok, or a written post to Facebook, LinkedIn and more. Pick a time or take the next free slot. Free for one year.",
   keywords: [
     "social media API", "post to all platforms", "social media scheduler",
     "social media automation", "TikTok API", "Instagram API", "YouTube API",
   ],
   openGraph: {
-    title: "LahLah Post: post videos and social posts to every channel",
-    description: "One video or one written post, sent to every channel you choose. Free for one year.",
+    title: "LahLah Post: schedule videos and social posts to every channel",
+    description: "One video or one written post, sent to every channel you choose, now or at the time you pick. Free for one year.",
     type: "website",
     siteName: "LahLah Post",
   },

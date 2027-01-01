@@ -3,7 +3,9 @@ import Link from "next/link";
 import { ChatMascot } from "@/components/ChatMascot";
 import { CodeBlock } from "@/components/CodeBlock";
 import { Footer } from "@/components/Footer";
+import { LahLahSuite } from "@/components/LahLahSuite";
 import { McpConnect } from "@/components/McpConnect";
+import { PlatformIcon } from "@/components/PlatformIcon";
 import { PublicHeader } from "@/components/PublicHeader";
 import { SITE_URL } from "@/lib/base-url";
 import { PROMPTS } from "@/lib/mcp-prompts";
@@ -11,9 +13,9 @@ import { listTools } from "@/lib/mcp-tools";
 import { ALL_SCOPES } from "@/lib/oauth";
 
 export const metadata: Metadata = {
-  title: "MCP server for posting videos and social posts",
+  title: "MCP server for scheduling videos and social posts",
   description:
-    "One MCP server for Claude, ChatGPT and any MCP app. Post videos to YouTube, TikTok and Instagram, and written posts to Facebook, LinkedIn and more.",
+    "One MCP server for Claude, ChatGPT and any MCP app. Schedule videos to YouTube, TikTok and Instagram, and written posts to Facebook, LinkedIn and more.",
   alternates: { canonical: "/mcp" },
 };
 
@@ -26,7 +28,40 @@ const EXAMPLE: Record<string, string> = {
   study_channel: "@channelname",
   learn_from_results: "comments",
   plan_week: "the five files in ~/Movies/clips",
+  schedule_next_slot: "~/Movies/tip-3.mp4",
+  review_schedule: "move Friday's post to Monday at 9am",
 };
+
+const LINED_UP = [
+  { title: "Centre the clay", day: "Mon 11 Jan", time: "9:00 am", on: ["youtube", "tiktok", "instagram"] },
+  { title: "Pull the walls", day: "Wed 13 Jan", time: "9:00 am", on: ["youtube", "tiktok", "instagram"] },
+  { title: "Your questions, answered", day: "Fri 15 Jan", time: "5:00 pm", on: ["facebook", "linkedin"] },
+];
+
+/** A sample request and the schedule it comes back with. */
+function Exchange() {
+  const ask = "anim-reveal ml-auto w-fit max-w-[88%] rounded-2xl rounded-br-sm bg-brand-600 px-4 py-2.5 font-medium text-white";
+  return (
+    <div className="space-y-3 rounded-3xl bg-brand-950 p-4 text-[15px] sm:p-5" aria-label="Example conversation">
+      <p className={ask}>Schedule my two pottery clips for Monday and Wednesday at 9, and a question post on Friday</p>
+      <div className="anim-land rounded-2xl rounded-bl-sm bg-white p-4 text-slate-800 dark:bg-slate-800 dark:text-slate-100" style={{ animationDelay: "0.5s" }}>
+        <p className="font-medium">All three are on your calendar.</p>
+        <ul className="mt-3 divide-y divide-brand-200 border-t border-brand-200 dark:divide-white/10 dark:border-white/10">
+          {LINED_UP.map((p, i) => (
+            <li key={p.title} className="anim-reveal grid grid-cols-[88px_minmax(0,1fr)] gap-x-3 py-2.5" style={{ animationDelay: `${0.9 + i * 0.25}s` }}>
+              <span className="text-sm leading-snug"><strong className="block text-slate-950 dark:text-white">{p.day}</strong>{p.time}</span>
+              <span className="min-w-0">
+                <span className="block truncate font-semibold text-slate-950 dark:text-white">{p.title}</span>
+                <span className="mt-1 flex gap-1.5">{p.on.map((n) => <PlatformIcon key={n} platform={n} size={16} />)}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <p className={ask} style={{ animationDelay: "1.9s" }}>Move Friday&rsquo;s to my next free slot</p>
+    </div>
+  );
+}
 
 export default function McpPage() {
   return (
@@ -34,14 +69,18 @@ export default function McpPage() {
       <PublicHeader />
       <main className="flex-1">
         <section className="hero-paper">
-          <div className="mx-auto max-w-7xl px-4 py-8 lg:py-10">
-            <h1 className="max-w-3xl text-balance text-4xl font-bold tracking-tight text-slate-950 dark:text-white sm:text-5xl">
-              Post from the AI app you already use
-            </h1>
-            <p className="mt-3 max-w-2xl text-lg text-slate-700 dark:text-slate-300">
-              Connect LahLah Post once. Then ask Claude, ChatGPT or any MCP app to post a video to YouTube, TikTok
-              and Instagram, or to write a post for Facebook and LinkedIn, picture included.
-            </p>
+          <div className="mx-auto grid max-w-7xl items-center gap-8 px-4 py-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,520px)] lg:py-10">
+            <div>
+              <h1 className="text-balance text-4xl font-bold tracking-tight text-slate-950 dark:text-white sm:text-5xl xl:text-6xl">
+                Schedule your posts from the AI app you already use
+              </h1>
+              <p className="mt-4 max-w-2xl text-lg text-slate-700 dark:text-slate-300">
+                Connect LahLah Post once. Then ask Claude, ChatGPT or any MCP app to schedule a video to YouTube, TikTok
+                and Instagram, or to write a social post for Facebook and LinkedIn, picture included. Name the time, or
+                let it take your next free slot.
+              </p>
+            </div>
+            <Exchange />
           </div>
         </section>
 
@@ -103,8 +142,10 @@ export default function McpPage() {
           </div>
         </section>
 
-        <section className="bg-brand-950 text-white">
-          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-8">
+        <LahLahSuite start={{ href: "/video", label: "Open LahLah Post" }} />
+
+        <section className="bg-brand-100 text-slate-950 dark:bg-slate-900 dark:text-white">
+          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-6">
             <p className="text-2xl font-bold">Connect a channel first, then your AI app.</p>
             <Link href="/login" className="btn-primary px-6 py-3">Start free</Link>
           </div>

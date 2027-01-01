@@ -9,15 +9,17 @@ import { CONNECTABLE_PLATFORM_SET, PLATFORMS } from "@/lib/platforms";
 import { FREE_YEAR_PLAN, PLANS } from "@/lib/plans";
 import { SITE_URL } from "@/lib/base-url";
 import { getSessionAccountId } from "@/lib/session";
+import { LahLahSuite } from "@/components/LahLahSuite";
 import { ClipStage } from "./clip-stage";
+import { WeekStage } from "./week-stage";
 import { CurlTabs } from "./landing-curl-tabs";
 
 const NETWORKS = PLATFORMS.filter((p) => CONNECTABLE_PLATFORM_SET.has(p.id));
 
 export const metadata = {
-  title: "LahLah Post: post videos and social posts to every channel",
+  title: "LahLah Post: schedule videos and social posts to every channel",
   description:
-    "Post one video to YouTube, Instagram and TikTok, or let AI write a post for Facebook, LinkedIn and more. Free for one year, and it works from Claude and ChatGPT.",
+    "Schedule one video to YouTube, Instagram and TikTok, or a written post to Facebook, LinkedIn and more. Pick a time or take the next free slot. Free for one year, and it works from Claude and ChatGPT.",
 };
 
 const PER_CHANNEL = [
@@ -36,9 +38,15 @@ const PER_CHANNEL = [
   {
     id: "tiktok",
     name: "TikTok",
-    does: "Uses your caption and hashtags as written, up to 2,200 characters.",
+    does: "Uses your caption and hashtags as written, up to 2,200 characters. TikTok decides which audiences you can pick, and may allow private videos only.",
     choose: "Audience, comments, Duet, Stitch and promotion label",
   },
+];
+
+const TIMING = [
+  { name: "Pick a time", does: "Choose the day and hour for a launch, a class or a sale." },
+  { name: "Next free slot", does: "Set your posting times once. Each new post takes the next opening." },
+  { name: "Change it", does: "Move a post, send it early or cancel it from the calendar." },
 ];
 
 const SOCIAL_EXAMPLE = [
@@ -70,11 +78,11 @@ export default async function LandingPage() {
           <div className="mx-auto grid max-w-7xl items-center gap-8 px-4 py-6 lg:grid-cols-[minmax(0,1fr)_520px] lg:py-8">
             <div>
               <h1 className="max-w-2xl text-balance text-5xl font-bold leading-[1.04] tracking-[-0.03em] text-slate-950 dark:text-white sm:text-6xl xl:text-7xl">
-                Post videos and social posts to every channel at once
+                Schedule videos and social posts to every channel
               </h1>
               <p className="mt-4 max-w-lg text-lg leading-relaxed text-slate-700 dark:text-slate-300">
                 Send one video to YouTube, Instagram and TikTok, or let AI write a post for Facebook,
-                LinkedIn and more. Press publish once and get the links.
+                LinkedIn and more. Publish now or pick the time, and get the link from each channel.
               </p>
               <p className="mt-5 flex items-center gap-4 text-slate-800 dark:text-slate-200">
                 <span className="text-6xl font-bold tracking-tight text-brand-600 dark:text-brand-400">$0</span>
@@ -94,7 +102,32 @@ export default async function LandingPage() {
           </div>
         </section>
 
-        <section id="channels" className="scroll-mt-16 bg-white py-6 dark:bg-slate-950 lg:py-8">
+        <section id="schedule" className="scroll-mt-16 bg-white py-6 dark:bg-slate-950 lg:py-8">
+          <div className="rise mx-auto grid max-w-7xl items-center gap-6 px-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-10">
+            <div>
+              <h2 className={H2}>Line up the week, then get on with your work</h2>
+              <p className="mt-3 text-lg text-slate-700 dark:text-slate-300">
+                Videos and written posts share one calendar. Everything goes out on time, in your time zone, whether your
+                computer is on or not.
+              </p>
+              <dl className="mt-4 divide-y divide-brand-200 border-y border-brand-200 dark:divide-white/10 dark:border-white/10">
+                {TIMING.map((t) => (
+                  <div key={t.name} className="grid gap-x-5 py-2.5 sm:grid-cols-[130px_minmax(0,1fr)]">
+                    <dt className="font-bold text-slate-950 dark:text-white">{t.name}</dt>
+                    <dd className="text-slate-700 dark:text-slate-300">{t.does}</dd>
+                  </div>
+                ))}
+              </dl>
+              <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-3">
+                <Link href={start} className="btn-primary px-7 py-3.5 text-base">Schedule a video</Link>
+                <Link href={write} className="font-semibold text-slate-900 underline decoration-brand-500 decoration-2 underline-offset-4 hover:text-brand-600 dark:text-white dark:hover:text-brand-400">Schedule a social post</Link>
+              </div>
+            </div>
+            <WeekStage />
+          </div>
+        </section>
+
+        <section id="channels" className="scroll-mt-16 bg-background py-6 dark:bg-slate-900 lg:py-8">
           <div className="rise mx-auto grid max-w-7xl gap-6 px-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-10">
             <div className="flex flex-col justify-between gap-5">
               <h2 className={H2}>You write it once. Each channel gets its own version.</h2>
@@ -156,6 +189,8 @@ export default async function LandingPage() {
             </div>
           </div>
         </section>
+
+        <LahLahSuite start={{ href: start, label: "Open LahLah Post" }} />
 
         <section id="agents" className="scroll-mt-16 bg-background py-6 dark:bg-slate-950 lg:py-8">
           <div className="rise mx-auto grid max-w-7xl gap-6 px-4 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-10">

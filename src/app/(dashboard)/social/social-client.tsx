@@ -2,12 +2,13 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ChannelCard, Choices, ComposerHeader, NoProfile, PostResult, Profile, readyIn, sendPost, SendRow, When, WhenPicker } from "@/components/composer";
+import { ChannelCard, Choices, ComposerHeader, isLater, NoProfile, PostResult, Profile, readyIn, sendPost, SendRow, setWhenFields, When, WhenPicker, whenProblem } from "@/components/composer";
 import { PlatformIcon } from "@/components/PlatformIcon";
 import { photoToJpeg } from "@/lib/photo-fit";
 import { graphemeLength, PLATFORM_MAP } from "@/lib/platforms";
 import { MAIN_SOCIAL, SOCIAL_NETWORKS, SocialNetwork, socialMax } from "@/lib/social-copy";
 import type { StoredFile } from "@/lib/upload";
+import { startOfDay } from "@/lib/local-time";
 import { composeCopy, PostStatus } from "@/lib/video-post";
 
 type ImageMode = "none" | "ai" | "own";
@@ -23,7 +24,7 @@ const NO_PICTURE: Picture = { state: "none" };
 
 const LINK = "cursor-pointer text-sm font-medium text-brand-600 hover:underline dark:text-brand-400";
 
-export function SocialClient({ profiles, aiImages, isAdmin }: { profiles: Profile[]; aiImages: boolean; isAdmin: boolean }) {
+export function SocialClient({ profiles, aiImages, isAdmin, day }: { profiles: Profile[]; aiImages: boolean; isAdmin: boolean; day?: string }) {
   const pickable = (p?: Profile) => SOCIAL_NETWORKS.filter((n) => readyIn(p).has(n)) as string[];
   const [profileId, setProfileId] = useState(() => (profiles.find((p) => pickable(p).length > 0) ?? profiles[0])?.id ?? "");
   const profile = profiles.find((p) => p.id === profileId);
@@ -46,8 +47,8 @@ export function SocialClient({ profiles, aiImages, isAdmin }: { profiles: Profil
   const [posts, setPosts] = useState<Record<string, string>>({});
   const [editing, setEditing] = useState(false);
   const [writer, setWriter] = useState<{ busy: boolean; note?: string; error?: string }>({ busy: false });
-  const [when, setWhen] = useState<When>("now");
-  const [scheduledAt, setScheduledAt] = useState("");
+  const [when, setWhen] = useState<When>(() => (day ? "schedule" : "now"));
+  const [scheduledAt, setScheduledAt] = useState(() => startOfDay(day));
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [post, setPost] = useState<PostStatus | null>(null);
@@ -133,8 +134,8 @@ export function SocialClient({ profiles, aiImages, isAdmin }: { profiles: Profil
               ? mode === "ai" ? "Make the image, or choose No image" : "Add your image, or choose No image"
               : chosen.includes("instagram") && mode === "none"
                 ? "Instagram needs an image. Add one, or turn Instagram off"
-                : when === "schedule" && !scheduledAt
-                  ? "Pick a date and time"
+                : whenProblem(when, scheduledAt)
+                  ? whenProblem(when, scheduledAt)
                   : null;
 
   async function submit() {
@@ -150,9 +151,8 @@ export function SocialClient({ profiles, aiImages, isAdmin }: { profiles: Profil
     form.set("overrides", JSON.stringify(copy.overrides));
     form.set("platforms", JSON.stringify(chosen));
     form.set("stagedMedia", JSON.stringify(picture.state === "done" ? [picture.media] : []));
-    form.set("mode", when);
+    setWhenFields(form, when, scheduledAt);
     form.set("background", "true");
-    if (when === "schedule") form.set("scheduledAt", new Date(scheduledAt).toISOString());
     try {
       setPost(await sendPost(form, copy.title, chosen));
       window.scrollTo({ top: 0 });
@@ -191,7 +191,7 @@ export function SocialClient({ profiles, aiImages, isAdmin }: { profiles: Profil
   }
 
   const n = chosen.length;
-  const action = when === "draft" ? "Save draft" : when === "schedule" ? "Schedule post" : `Publish to ${n || "your"} channel${n === 1 ? "" : "s"}`;
+  const action = when === "draft" ? "Save draft" : isLater(when) ? "Schedule post" : `Publish to ${n || "your"} channel${n === 1 ? "" : "s"}`;
 
   return (
     <div>
@@ -315,7 +315,7 @@ export function SocialClient({ profiles, aiImages, isAdmin }: { profiles: Profil
               })}
             </section>
 
-            <WhenPicker when={when} onWhen={setWhen} at={scheduledAt} onAt={setScheduledAt} />
+            <WhenPicker when={when} onWhen={setWhen} at={scheduledAt} onAt={setScheduledAt} profileId={profileId} />
             <SendRow action={action} blocker={blocker} error={error} busy={submitting} onSend={submit} />
           </div>
 

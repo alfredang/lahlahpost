@@ -1,20 +1,30 @@
 import { db } from "./db";
-import { publishPost } from "./publish";
-import { createPost, pipelineItemContent } from "./publish";
+import { inFlight, publishPipelineItem, publishPost } from "./publish";
 import { computeSlots } from "./queue";
 import { syncAllAnalytics } from "./analytics-sync";
 
-// One scheduler tick: publish due scheduled posts and run due pipeline slots.
+// One scheduler tick: publish due posts and run due pipeline slots. A video can
+// take minutes, so ticks overlap; whatever a tick publishes it claims first.
 export async function schedulerTick() {
   const now = new Date();
 
-  // 1. Due scheduled posts
+  // 1. Due scheduled posts, including any that fell due while the site was down.
   const due = await db.post.findMany({
     where: { status: "scheduled", scheduledAt: { lte: now } },
+    orderBy: { scheduledAt: "asc" },
     select: { id: true },
   });
   for (const p of due) {
-    await publishPost(p.id).catch((e) => console.error("[scheduler] publish failed", e));
+    try {
+      // Checks the time again: the post may have been moved since the query.
+      const { count } = await db.post.updateMany({
+        where: { id: p.id, status: "scheduled", scheduledAt: { lte: new Date() } },
+        data: { status: "publishing" },
+      });
+      if (count === 1) await publishPost(p.id);
+    } catch (e) {
+      console.error("[scheduler] publish failed", e);
+    }
   }
 
   // 2. Active pipelines — publish next pending item when a slot has passed since lastRun
@@ -42,23 +52,57 @@ export async function schedulerTick() {
     const [nextSlot] = computeSlots(config, since, 1);
     if (!nextSlot || nextSlot > now) continue;
 
-    const item = pipe.items[0];
-    const { post } = await createPost({
-      profileId: pipe.profileId,
-      type: item.type as "video" | "photos" | "text",
-      title: item.title,
-      description: item.description,
-      platforms: JSON.parse(pipe.platforms),
-      media: JSON.parse(item.mediaFiles),
-      perPlatform: pipelineItemContent(item),
-      source: "pipeline",
+    // The slot goes to whichever tick moves lastRunAt first.
+    const slot = await db.pipeline.updateMany({
+      where: { id: pipe.id, status: "active", lastRunAt: pipe.lastRunAt },
+      data: { lastRunAt: now },
     });
-    await publishPost(post.id).catch((e) => console.error("[scheduler] pipeline publish failed", e));
-    await db.pipelineItem.update({
-      where: { id: item.id },
-      data: { status: "published", publishedAt: now },
-    });
-    await db.pipeline.update({ where: { id: pipe.id }, data: { lastRunAt: now } });
+    if (slot.count === 0) continue;
+    await publishPipelineItem(pipe, pipe.items[0]).catch((e) => console.error("[scheduler] pipeline publish failed", e));
+  }
+
+  // 3. Posts an earlier run of the site never finished. A new version starts
+  // before the old one stops, so give the old one time to end its own work.
+  if (process.uptime() * 1000 > HANDOVER_MS) await recoverInterrupted();
+}
+
+const HANDOVER_MS = 2 * 60_000;
+// Older than this, and nobody expects the post to appear any more.
+const RESUME_WITHIN_MS = 24 * 60 * 60_000;
+
+let suspects = new Set<string>();
+let recovering = false;
+
+/**
+ * Finishes posts that a restart cut off. Networks not yet reached are sent now.
+ * One that was mid-send might be live already, so it is never sent again on its
+ * own: it is marked failed with the reason, and a person decides.
+ */
+export async function recoverInterrupted() {
+  if (recovering) return;
+  recovering = true;
+  try {
+    const open = await db.post.findMany({ where: { status: "publishing" }, select: { id: true, scheduledAt: true, createdAt: true } });
+    const idle = open.filter((p) => !inFlight.has(p.id));
+    // Idle twice running, because a new post is idle for a moment before it starts.
+    const stuck = idle.filter((p) => suspects.has(p.id));
+    suspects = new Set(idle.map((p) => p.id));
+    for (const p of stuck) {
+      if (inFlight.has(p.id)) continue;
+      await db.postTarget.updateMany({
+        where: { postId: p.id, status: "publishing" },
+        data: { status: "failed", error: "The site restarted while this was being sent, so it may already be live. Check the channel before you retry." },
+      });
+      if (Date.now() - (p.scheduledAt ?? p.createdAt).getTime() > RESUME_WITHIN_MS) {
+        await db.postTarget.updateMany({
+          where: { postId: p.id, status: "pending" },
+          data: { status: "failed", error: "The site restarted before this was sent. Retry it if you still want it to go out." },
+        });
+      }
+      await publishPost(p.id).catch((e) => console.error("[scheduler] resume failed", e));
+    }
+  } finally {
+    recovering = false;
   }
 }
 

@@ -26,7 +26,8 @@ export default async function HistoryPage() {
           postId: t.post.id,
           platform: t.platform,
           profile: t.post.profile.name,
-          status: t.post.status === "draft" ? "draft" : t.status,
+          // A waiting post's networks are all "pending"; say why instead.
+          status: ["draft", "scheduled"].includes(t.post.status) ? t.post.status : t.status,
           when: (t.publishedAt ?? t.post.scheduledAt ?? t.post.createdAt).toISOString(),
           title: t.adaptedTitle || t.post.title,
           body: t.adaptedBody || t.post.description,

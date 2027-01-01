@@ -125,6 +125,11 @@ code, pre, kbd {
 .anim-word { border-radius: 4px; padding: 0 4px; animation: word-on 2.4s linear infinite; }
 .anim-sweep { animation: sweep 1.4s ease-in-out infinite; }
 
+/* The playhead in the drawn timeline (LahLahSuite). */
+@keyframes suite-play { from { transform: translateX(10px); } to { transform: translateX(290px); } }
+.suite-playhead { transform: translateX(120px); animation: suite-play 7s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .suite-playhead { animation: none !important; } }
+
 /* Warm paper with an ember glow and a fine dot grid. */
 .hero-paper {
   background:

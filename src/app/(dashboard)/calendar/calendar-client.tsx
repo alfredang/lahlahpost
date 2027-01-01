@@ -1,14 +1,18 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { PlatformIcon } from "@/components/PlatformIcon";
 import { Select } from "@/components/Select";
+import { Sheet } from "@/components/Sheet";
+import { dayKey } from "@/lib/local-time";
 import { PLATFORM_MAP } from "@/lib/platforms";
 import { useHydrated } from "@/lib/use-hydrated";
+import { PostPanel } from "./post-panel";
 
 interface CalEvent {
-  id: string;
+  id: string; // request id
   title: string;
   date: string;
   status: string;
@@ -19,6 +23,7 @@ interface CalEvent {
 type View = "month" | "week" | "day";
 
 const STATUS_COLORS: Record<string, string> = {
+  publishing: "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-600",
   scheduled: "bg-brand-100 dark:bg-brand-950 text-brand-700 dark:text-brand-300 border-brand-200 dark:border-brand-800",
   published: "bg-green-100 dark:bg-green-950 text-green-700 dark:text-green-300 border-green-200 dark:border-green-800",
   partial: "bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800",
@@ -38,13 +43,20 @@ function CalendarView({
   events,
   profiles,
   weekStart,
+  opened,
 }: {
   events: CalEvent[];
   profiles: string[];
   weekStart: string;
+  opened: string | null;
 }) {
+  const router = useRouter();
+  const [panel, setPanel] = useState(opened);
+  // The day to start a post on, or "any" from the button.
+  const [newDay, setNewDay] = useState<Date | "any" | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
   const [view, setView] = useState<View>("week");
-  const [cursor, setCursor] = useState(() => new Date());
+  const [cursor, setCursor] = useState(() => new Date(events.find((e) => e.id === opened)?.date ?? Date.now()));
   const [platformFilter, setPlatformFilter] = useState("all");
   const [profileFilter, setProfileFilter] = useState("all");
 
@@ -94,11 +106,32 @@ function CalendarView({
     return filtered.filter((e) => {
       const d = new Date(e.date);
       return d.getFullYear() === day.getFullYear() && d.getMonth() === day.getMonth() && d.getDate() === day.getDate();
-    });
+    }).sort((a, b) => a.date.localeCompare(b.date));
   }
 
   const today = new Date();
   const isToday = (d: Date) => d.toDateString() === today.toDateString();
+  // Posts can be added from today on.
+  const isOpen = (d: Date) => dayKey(d) >= dayKey(today);
+  const shade = (d: Date) =>
+    `${isToday(d) ? "bg-brand-50 dark:bg-brand-950/40" : "bg-white dark:bg-slate-950"} ${isOpen(d) ? "cursor-pointer transition-colors hover:bg-brand-50 dark:hover:bg-slate-900" : ""}`;
+  // The whole square starts a post; its date is the button a keyboard reaches.
+  const cell = (d: Date) => ({
+    onClick: (e: React.MouseEvent) => { if (isOpen(d) && !(e.target as HTMLElement).closest("button")) setNewDay(d); },
+  });
+  const time = (iso: string) => new Date(iso).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+
+  const closePanel = useCallback(() => {
+    setPanel(null);
+    window.history.replaceState(null, "", "/calendar");
+  }, []);
+  const changed = useCallback((done?: string) => {
+    if (done) {
+      setMessage(done);
+      closePanel();
+    }
+    router.refresh();
+  }, [closePanel, router]);
 
   const rangeLabel =
     view === "month"
@@ -113,8 +146,9 @@ function CalendarView({
     <div>
       <h1 className="text-3xl font-extrabold text-slate-900 dark:text-white">Calendar</h1>
       <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
-        Plan, schedule, and review your posts across every platform.
+        Press a post to read it, move it or open its links. Press a day to start a new one.
       </p>
+      {message && <p role="status" className="anim-reveal mt-3 text-sm font-semibold text-green-700 dark:text-green-400">{message}</p>}
 
       <div className="card mt-5 p-4">
         <div className="flex flex-wrap items-center gap-3">
@@ -152,7 +186,7 @@ function CalendarView({
               onChange={setProfileFilter}
               options={[{ value: "all", label: "All Profiles" }, ...profiles.map((p) => ({ value: p, label: p }))]}
             />
-            <Link href="/upload" className="btn-primary py-1.5">+ Create</Link>
+            <button type="button" onClick={() => setNewDay("any")} className="btn-primary py-1.5">New post</button>
           </div>
         </div>
 
@@ -167,64 +201,108 @@ function CalendarView({
               const evts = eventsOn(d);
               const inMonth = d.getMonth() === cursor.getMonth();
               return (
-                <div key={d.toISOString()} className={`min-h-24 md:min-h-[calc((100vh-330px)/6)] bg-white dark:bg-slate-950 p-1.5 ${inMonth ? "" : "opacity-40"} ${isToday(d) ? "bg-amber-50 dark:bg-amber-950/30" : ""}`}>
-                  <span className={`text-xs font-medium ${isToday(d) ? "flex h-5 w-5 items-center justify-center rounded-full bg-brand-600 text-white" : "text-slate-600 dark:text-slate-400"}`}>
-                    {d.getDate()}
-                  </span>
+                <div key={d.toISOString()} {...cell(d)} className={`group min-h-24 min-w-0 md:min-h-[calc((100vh-330px)/6)] p-1 sm:p-1.5 ${shade(d)} ${inMonth ? "" : "opacity-50"}`}>
+                  <DayButton day={d} today={isToday(d)} open={isOpen(d)} onNew={() => setNewDay(d)}>{d.getDate()}</DayButton>
                   <div className="mt-1 space-y-1">
                     {evts.slice(0, 3).map((e) => (
-                      <div key={e.id} className={`truncate rounded border px-1 py-0.5 text-xs font-medium ${STATUS_COLORS[e.status] ?? STATUS_COLORS.scheduled}`} title={e.title}>
-                        {e.title}
-                      </div>
+                      <button key={e.id} type="button" onClick={() => setPanel(e.id)} title={e.title} className={`block w-full cursor-pointer truncate rounded border px-0.5 py-0.5 text-left text-[11px] sm:px-1 sm:text-xs font-medium transition hover:brightness-95 focus-visible:outline-2 focus-visible:outline-brand-500 dark:hover:brightness-125 ${STATUS_COLORS[e.status]}`}>
+                        <span className="sm:hidden" aria-hidden>{new Date(e.date).toLocaleTimeString(undefined, { hour: "numeric" })}</span><span className="sr-only sm:not-sr-only"><span className="tabular-nums">{time(e.date)}</span> {e.title}</span>
+                      </button>
                     ))}
-                    {evts.length > 3 && <p className="text-xs text-slate-600 dark:text-slate-400">+{evts.length - 3} more</p>}
+                    {evts.length > 3 && (
+                      <button type="button" onClick={() => { setCursor(d); setView("day"); }} className="cursor-pointer text-xs font-medium text-brand-600 hover:underline dark:text-brand-400">{evts.length - 3} more</button>
+                    )}
                   </div>
                 </div>
               );
             })}
           </div>
         ) : (
-          <div className="mt-4 grid gap-px rounded-xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-slate-200 dark:bg-slate-800" style={{ gridTemplateColumns: `repeat(${days.length}, minmax(0,1fr))` }}>
+          <div className={`mt-4 grid gap-px rounded-xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-slate-200 dark:bg-slate-800 ${view === "week" ? "md:grid-cols-7" : ""}`}>
             {days.map((d) => (
-              <div key={`h-${d.toISOString()}`} className={`bg-slate-50 dark:bg-slate-900 px-2 py-2 text-center text-xs font-semibold ${isToday(d) ? "text-brand-600 dark:text-brand-400" : "text-slate-600 dark:text-slate-400"}`}>
-                {d.toLocaleDateString(undefined, { weekday: "short", month: "numeric", day: "numeric" })}
+              <div key={d.toISOString()} {...cell(d)} className={`group min-w-0 p-2 md:min-h-[calc(100vh-270px)] ${shade(d)}`}>
+                <DayButton day={d} today={isToday(d)} open={isOpen(d)} onNew={() => setNewDay(d)}>
+                  {d.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })}
+                </DayButton>
+                <div className="mt-2 space-y-1.5">
+                  {eventsOn(d).map((e) => (
+                    <button key={e.id} type="button" onClick={() => setPanel(e.id)} className={`block w-full cursor-pointer rounded-lg border p-2 text-left transition hover:-translate-y-px hover:shadow-md focus-visible:outline-2 focus-visible:outline-brand-500 ${STATUS_COLORS[e.status]}`}>
+                      <span className="block text-xs font-semibold tabular-nums">{time(e.date)}</span>
+                      <span className="line-clamp-2 break-words text-sm font-semibold leading-snug">{e.title}</span>
+                      <span className="mt-1.5 flex flex-wrap gap-1">
+                        {e.platforms.map((p) => <PlatformIcon key={p} platform={p} size={14} />)}
+                      </span>
+                    </button>
+                  ))}
+                </div>
               </div>
             ))}
-            {days.map((d) => {
-              const evts = eventsOn(d).sort((a, b) => a.date.localeCompare(b.date));
-              return (
-                <div key={d.toISOString()} className={`min-h-72 md:min-h-[calc(100vh-310px)] bg-white dark:bg-slate-950 p-2 ${isToday(d) ? "bg-amber-50/60 dark:bg-amber-950/20" : ""}`}>
-                  <div className="space-y-1.5">
-                    {evts.length === 0 && <p className="pt-8 text-center text-xs text-slate-600 dark:text-slate-400">—</p>}
-                    {evts.map((e) => (
-                      <div key={e.id} className={`rounded-lg border p-1.5 ${STATUS_COLORS[e.status] ?? STATUS_COLORS.scheduled}`}>
-                        <p className="text-xs font-semibold">{new Date(e.date).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</p>
-                        <p className="truncate text-xs font-medium" title={e.title}>{e.title}</p>
-                        <div className="mt-1 flex gap-0.5">
-                          {e.platforms.slice(0, 5).map((p) => (
-                            <PlatformIcon key={p} platform={p} size={10} />
-                          ))}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              );
-            })}
           </div>
         )}
 
         <div className="mt-4 flex flex-wrap items-center gap-4 text-xs text-slate-600 dark:text-slate-400">
-          {Object.entries({ scheduled: "Scheduled", published: "Published", partial: "Partial", failed: "Failed" }).map(([k, label]) => (
+          {Object.entries({ scheduled: "Scheduled", publishing: "Publishing", published: "Published", partial: "Partly published", failed: "Failed" }).map(([k, label]) => (
             <span key={k} className="flex items-center gap-1.5">
               <span className={`h-2.5 w-2.5 rounded-full border ${STATUS_COLORS[k]}`} /> {label}
             </span>
           ))}
           <Link href="/calendar/queue" className="ml-auto font-medium text-brand-600 dark:text-brand-400 hover:underline">
-            Queue Settings →
+            Posting times for your queue
           </Link>
         </div>
       </div>
+
+      {panel && <PostPanel key={panel} requestId={panel} onClose={closePanel} onChanged={changed} />}
+      {newDay && <NewPost day={newDay === "any" ? null : newDay} onClose={() => setNewDay(null)} />}
     </div>
+  );
+}
+
+function DayButton({ day, today, open, onNew, children }: { day: Date; today: boolean; open: boolean; onNew: () => void; children: React.ReactNode }) {
+  const look = `rounded-md px-1.5 py-0.5 text-xs font-semibold ${today ? "bg-brand-600 text-white" : "text-slate-700 dark:text-slate-300"}`;
+  if (!open) return <span className="flex"><span className={look}>{children}</span></span>;
+  return (
+    <span className="flex items-center justify-between">
+      <button
+        type="button"
+        onClick={onNew}
+        aria-label={`New post on ${day.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}`}
+        className={`${look} cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand-500`}
+      >
+        {children}
+      </button>
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden className="mr-0.5 hidden text-brand-600 opacity-0 transition-opacity group-hover:opacity-100 dark:text-brand-400 sm:block"><path d="M12 5v14M5 12h14" /></svg>
+    </span>
+  );
+}
+
+const KINDS = [
+  { href: "/video", label: "A video", does: "Add one file and send it to YouTube, Instagram, TikTok and more", icon: "M4 5h12v14H4zM16 10l5-3v10l-5-3" },
+  { href: "/social", label: "A social post", does: "Words for Facebook, LinkedIn and others, with an image if you like", icon: "M4 5h16v11H9l-5 4zM8 9h8M8 12h5" },
+];
+
+function NewPost({ day, onClose }: { day: Date | null; onClose: () => void }) {
+  const title = day ? `New post for ${day.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}` : "New post";
+  return (
+    <Sheet label={title} onClose={onClose}>
+      <h2 className="pr-10 text-xl font-bold tracking-tight">{title}</h2>
+      <div className="mt-4 grid gap-3">
+        {KINDS.map((k) => (
+          <Link
+            key={k.href}
+            href={day ? `${k.href}?on=${dayKey(day)}` : k.href}
+            className="group flex items-center gap-4 rounded-2xl border-2 border-slate-200 p-4 transition duration-150 hover:border-brand-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 dark:border-white/10"
+          >
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-500 text-slate-950 transition-transform group-hover:-rotate-6">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={k.icon} /></svg>
+            </span>
+            <span>
+              <span className="block font-semibold">{k.label}</span>
+              <span className="block text-sm text-slate-600 dark:text-slate-400">{k.does}</span>
+            </span>
+          </Link>
+        ))}
+      </div>
+    </Sheet>
   );
 }
